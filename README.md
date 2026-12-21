@@ -7,9 +7,9 @@ code behind:
 > Johansson, R. *Personality disorder as gated social learning: a Bayesian cognitive-science model for
 > dimensional case formulation and treatment.* Manuscript in preparation for *Frontiers in Psychiatry*.
 
-**This branch (`v0.4-rewrite`) is a working copy for the rewritten manuscript.** The model itself is unchanged from
-release v0.3 (`run_v4.py` and `robustness.py` reproduce `results.md` and `robustness.md` number for number). The branch
-adds four analyses and the figure data for the rewritten paper; see "Added for the rewritten manuscript" below.
+**Release v0.4** accompanies the rewritten manuscript. The model itself is unchanged from release v0.3 (`run_v4.py` and
+`robustness.py` reproduce the v0.3 results number for number). The release adds four analyses and the figure data for
+the rewritten paper; see "Added for the rewritten manuscript" below.
 
 ## What the model is
 
@@ -42,7 +42,7 @@ patients. `robustness.py` shows which results hold across wide ranges of the set
 | `treatments.py` | The treatment operations: DBT (settings), MBT, TFP, GPM, schema therapy |
 | `run_v4.py` | Computes every result and writes `results.md` |
 | `results.md` | All results (generated) |
-| `figures_v4_data.py` | Re-runs the simulations, checks every plotted number against `results.md`, writes the data for Figures 3 and 4 |
+| `figures_v4_data.py` | Figure data for the earlier version of the manuscript (superseded by `paper_data.py`) |
 | `export_supplement.py` | Writes the parameter tables, results tables and code listings used in the Supplementary Material |
 | `robustness.py` | Re-tests each result across randomly drawn settings and reports how often it holds (`robustness.md`) |
 | `robustness.md` | The robustness results (generated) |
@@ -75,8 +75,8 @@ python understanding.py                    # the value of understanding -> under
 python self_model.py                       # the self side -> self_model.md
 python formulation.py                      # identifiability -> formulation.md
 python robustness.py --paper PAPER         # robustness sweep -> robustness.md, PAPER/supplement/robustness.tex
+python paper_data.py --paper PAPER         # figure data, checked against the result files; also generalizing.md
 python export_supplement.py --paper PAPER  # tables and listings for the Supplementary Material
-python paper_data.py --paper PAPER         # figure data, checked against the result files
 ```
 
 `PAPER` is the manuscript folder. Tested with Python 3.14, memo-lang 1.3.3 and JAX 0.12.1 on CPU (the scripts also use
