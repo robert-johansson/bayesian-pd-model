@@ -5,7 +5,7 @@ authors:
   - family-names: Johansson
     given-names: Robert
     affiliation: "Department of Psychology, Stockholm University"
-version: 0.2.0
+version: 0.3.0
 license: MIT
 repository-code: "https://github.com/robert-johansson/bayesian-pd-model"
 keywords:
