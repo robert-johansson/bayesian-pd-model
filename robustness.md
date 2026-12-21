@@ -4,12 +4,12 @@ Each result is re-tested in randomly drawn settings (200 draws x 40 runs for the
 
 | Result | Where | Holds in | Where it fails |
 |---|---|---|---|
-| Elin-like: belief in low goodwill grows over 40 periods | §3.3, Fig. 3A | 41% | holds more often with higher hazard (r = 0.44); holds more often with higher irr (r = 0.38) |
+| Elin-like: belief in low goodwill grows over 40 periods | §3.3, Fig. 3A | 40% | holds more often with higher hazard (r = 0.44); holds more often with higher irr (r = 0.37) |
 | Elin-like: without alarm, the same person ends closer to the truth | §3.3 (mechanism) | 100% | — |
 | Mikael-like: belief in low goodwill falls | §3.3, Fig. 3A | 95% | holds more often with higher v_learn (r = 0.32); holds more often with lower t_think (r = -0.18) |
-| Mikael-like: kept in contact, the same person learns faster | §3.3 (avoidance) | 96% | holds more often with higher v_learn (r = 0.25); holds more often with lower c0 (r = -0.16) |
-| Reference-like: moves toward the truth | §3.3, Fig. 3A | 89% | holds more often with higher v_learn (r = 0.46); holds more often with lower c0 (r = -0.26) |
-| Reference-like: ends close to the truth (P(high) > 0.7) | §3.3, Fig. 3A | 66% | holds more often with higher v_learn (r = 0.67); holds more often with higher beta_meta (r = 0.23) |
+| Mikael-like: kept in contact, the same person learns faster | §3.3 (avoidance) | 96% | holds more often with higher v_learn (r = 0.27); holds more often with lower c0 (r = -0.21) |
+| Reference-like: moves toward the truth | §3.3, Fig. 3A | 90% | holds more often with higher v_learn (r = 0.46); holds more often with lower c0 (r = -0.24) |
+| Reference-like: ends close to the truth (P(high) > 0.7) | §3.3, Fig. 3A | 66% | holds more often with higher v_learn (r = 0.68); holds more often with higher beta_meta (r = 0.22) |
 | DBT reduces Elin-like flooding by at least a quarter | §5.2 | 95% | holds more often with lower t_ask (r = -0.26); holds more often with lower hazard (r = -0.23) |
 | DBT and MBT together reduce Elin-like flooding more than either alone | §5.3 | 100% | — |
 | Her own part changes Elin-like flooding more once alarm is down | §5.3 | 55% | holds more often with higher hazard (r = 0.51); holds more often with higher w_close (r = 0.33) |

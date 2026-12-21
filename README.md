@@ -33,7 +33,7 @@ patients. `robustness.py` shows which results hold across wide ranges of the set
 
 | File | Contents |
 |---|---|
-| `core.py` | The person: domains, helper functions, the memo models (`belief`, `initiate`, `policy`, `learn`, `learn_own`), personas |
+| `core.py` | The person: domains, helper functions, the memo models (`belief`, `initiate`, `policy`, `action_value`, `learn`; `learn` returns the joint belief over goodwill and one's own part), personas |
 | `loop.py` | Learning across periods with one partner |
 | `treatments.py` | The treatment operations: DBT (settings), MBT, TFP, GPM, schema therapy |
 | `run_v4.py` | Computes every result and writes `results.md` |

@@ -23,8 +23,9 @@ would become a language-level guarantee only if therapist and patient were agent
 Episode (the paper's Box 2): the person messages a partner; the reply comes late. Across periods, the person learns about
 this partner from the reply timing and from how the partner responds to what the person then does.
 
-All parameter values are illustrative (hand-set), not fitted. Status: v0.2, 2026-12-21 (v0.2: derived value of
-thinking; alarm as the cost of delay).
+All parameter values are illustrative (hand-set), not fitted. Status: v0.3, 2026-12-21 (v0.2: derived value of
+thinking; alarm as the cost of delay. v0.3: the belief about the partner's goodwill and the belief about one's own part
+are held as one joint belief, P(goodwill, own part), and carried forward whole between periods).
 """
 import jax
 import jax.numpy as np
@@ -102,6 +103,13 @@ def reason_prior(r, k, p_busy, p_unseen):
 @jax.jit
 def own_prior(i, p_own):
     return np.where(i == 1, p_own, 1.0 - p_own)
+
+@jax.jit
+def own_prior_given(i, b, qL, qM, qH):
+    """The belief about one's own part, held jointly with the belief about goodwill: q_b = P(my many messages make
+    this partner cold | their goodwill is b). Equal q's mean the two beliefs are independent (as at the start)."""
+    q = np.array([qL, qM, qH])[b]
+    return np.where(i == 1, q, 1.0 - q)
 
 @jax.jit
 def reply_utility(reply, b, r, benefit, cost_free, cost_busy):
@@ -182,13 +190,13 @@ def belief[rep: Reply, b: Benev](k, pL, pM, pH, p_busy, p_unseen, beta_o, benefi
 
 
 @memo
-def policy[a: Action](k, pL, pM, pH, p_own, irr, p_busy, p_unseen, beta_o, benefit, cost_free, cost_busy,
+def policy[a: Action](k, pL, pM, pH, qL, qM, qH, irr, p_busy, p_unseen, beta_o, benefit, cost_free, cost_busy,
                                  alarm, w_close, w_rej, ask_cost, many_cost, t_wait, t_ask, t_many, r_ask, g_access, beta):
     """The reply is late. With explanations within k, which action do I choose? (expected utility, softmax)"""
     me: thinks[
         partner: given(benev in Benev, wpp=benev_prior(benev, pL, pM, pH)),
         partner: given(reason in Reason, wpp=reason_prior(reason, k, p_busy, p_unseen)),
-        partner: given(irritable in Irr, wpp=own_prior(irritable, p_own)),
+        partner: given(irritable in Irr, wpp=own_prior_given(irritable, benev, qL, qM, qH)),
         partner: chooses(reply in Reply, wpp=can_do(reply, reason)
                          * exp(beta_o * reply_utility(reply, benev, reason, benefit, cost_free, cost_busy)))
     ]
@@ -203,7 +211,7 @@ def policy[a: Action](k, pL, pM, pH, p_own, irr, p_busy, p_unseen, beta_o, benef
 
 
 @memo
-def action_value(k, a, pL, pM, pH, p_own, irr, p_busy, p_unseen, beta_o, benefit, cost_free, cost_busy,
+def action_value(k, a, pL, pM, pH, qL, qM, qH, irr, p_busy, p_unseen, beta_o, benefit, cost_free, cost_busy,
                  alarm, w_close, w_rej, ask_cost, many_cost, t_wait, t_ask, t_many):
     """The expected value of action a after a late reply, with explanations within k, by the person's own beliefs.
     With k = 2 (every explanation) this is what the person would conclude if they thought it through; it is used to
@@ -211,7 +219,7 @@ def action_value(k, a, pL, pM, pH, p_own, irr, p_busy, p_unseen, beta_o, benefit
     me: thinks[
         partner: given(benev in Benev, wpp=benev_prior(benev, pL, pM, pH)),
         partner: given(reason in Reason, wpp=reason_prior(reason, k, p_busy, p_unseen)),
-        partner: given(irritable in Irr, wpp=own_prior(irritable, p_own)),
+        partner: given(irritable in Irr, wpp=own_prior_given(irritable, benev, qL, qM, qH)),
         partner: chooses(reply in Reply, wpp=can_do(reply, reason)
                          * exp(beta_o * reply_utility(reply, benev, reason, benefit, cost_free, cost_busy))),
         partner: chooses(resp in Resp, wpp=resp_model(resp, benev, a, irritable, irr))
@@ -221,38 +229,24 @@ def action_value(k, a, pL, pM, pH, p_own, irr, p_busy, p_unseen, beta_o, benefit
 
 
 @memo
-def learn[r: Resp, b: Benev](k, a, pL, pM, pH, p_own, irr, p_busy, p_unseen, beta_o, benefit,
-                                                   cost_free, cost_busy):
-    """After a late reply, my action a and the partner's response r: what do I now believe about their goodwill?"""
+def learn[r: Resp, b: Benev, i: Irr](k, a, pL, pM, pH, qL, qM, qH, irr, p_busy, p_unseen, beta_o, benefit,
+                                     cost_free, cost_busy):
+    """After a late reply, my action a and the partner's response r: what do I now believe, jointly, about their
+    goodwill and about my own part (whether my many messages make them cold)? The two are inferred from the same
+    response, so they are not independent afterwards: a cold reply to many messages is explained by low goodwill, by
+    my own part, or by both. The joint belief is carried forward whole (loop.py)."""
     me: thinks[
         partner: given(benev in Benev, wpp=benev_prior(benev, pL, pM, pH)),
         partner: given(reason in Reason, wpp=reason_prior(reason, k, p_busy, p_unseen)),
-        partner: given(irritable in Irr, wpp=own_prior(irritable, p_own)),
+        partner: given(irritable in Irr, wpp=own_prior_given(irritable, benev, qL, qM, qH)),
         partner: chooses(reply in Reply, wpp=can_do(reply, reason)
                          * exp(beta_o * reply_utility(reply, benev, reason, benefit, cost_free, cost_busy))),
         partner: chooses(resp in Resp, wpp=resp_model(resp, benev, a, irritable, irr))
     ]
     me: observes_that [partner.reply == {Reply.LATER}]
     me: observes [partner.resp] is r
-    me: knows(b)
-    return me[Pr[partner.benev == b]]
-
-
-@memo
-def learn_own[r: Resp](k, a, pL, pM, pH, p_own, irr, p_busy, p_unseen, beta_o, benefit,
-                                             cost_free, cost_busy):
-    """...and how likely do I now think it is that my many messages make them cold? (counting my own part)"""
-    me: thinks[
-        partner: given(benev in Benev, wpp=benev_prior(benev, pL, pM, pH)),
-        partner: given(reason in Reason, wpp=reason_prior(reason, k, p_busy, p_unseen)),
-        partner: given(irritable in Irr, wpp=own_prior(irritable, p_own)),
-        partner: chooses(reply in Reply, wpp=can_do(reply, reason)
-                         * exp(beta_o * reply_utility(reply, benev, reason, benefit, cost_free, cost_busy))),
-        partner: chooses(resp in Resp, wpp=resp_model(resp, benev, a, irritable, irr))
-    ]
-    me: observes_that [partner.reply == {Reply.LATER}]
-    me: observes [partner.resp] is r
-    return me[Pr[partner.irritable == {Irr.YES}]]
+    me: knows(b, i)
+    return me[Pr[partner.benev == b and partner.irritable == i]]
 
 
 # ============================================================================ thinking under pressure (S5)
@@ -337,27 +331,33 @@ def make_step(p):
     """Vectorised (over runs) functions for persona settings p: fast appraisal, alarm, budget, action, learning."""
     fixed = {key: p[key] for key in POLICY_KEYS}
     bel = jax.jit(jax.vmap(lambda k, pL, pM, pH: belief(k, pL, pM, pH, **WORLD)))
-    pol = jax.jit(jax.vmap(lambda k, pL, pM, pH, po, al: policy(k, pL, pM, pH, po, p["irr"], **WORLD, alarm=al,
-                                                                **fixed)))
-    lrn = jax.jit(jax.vmap(lambda k, a, pL, pM, pH, po: learn(k, a, pL, pM, pH, po, p["irr"], **WORLD)))
-    own = jax.jit(jax.vmap(lambda k, a, pL, pM, pH, po: learn_own(k, a, pL, pM, pH, po, p["irr"], **WORLD)))
+    pol_ = jax.jit(jax.vmap(lambda k, pL, pM, pH, qL, qM, qH, al: policy(k, pL, pM, pH, qL, qM, qH, p["irr"], **WORLD,
+                                                                         alarm=al, **fixed)))
+    lrn_ = jax.jit(jax.vmap(lambda k, a, pL, pM, pH, qL, qM, qH: learn(k, a, pL, pM, pH, qL, qM, qH, p["irr"],
+                                                                         **WORLD)))
     ini = jax.jit(jax.vmap(lambda pL, pM, pH: initiate(pL, pM, pH, p["w_close"], p["w_rej"], p["bid_cost"],
                                                         p["beta"])[Bid.YES]))
     vkw = {key: p[key] for key in ("w_close", "w_rej", "ask_cost", "many_cost", "t_wait", "t_ask", "t_many")}
-    val = jax.jit(jax.vmap(lambda a, pL, pM, pH, po, al: action_value(2, a, pL, pM, pH, po, p["irr"], **WORLD,
-                                                                       alarm=al, **vkw)))
+    val_ = jax.jit(jax.vmap(lambda a, pL, pM, pH, qL, qM, qH, al: action_value(2, a, pL, pM, pH, qL, qM, qH, p["irr"],
+                                                                                **WORLD, alarm=al, **vkw)))
+    # q: the belief about one's own part, either one value per run (independent of goodwill, as at the start) or
+    # [n, 3], P(own part | goodwill) from the joint belief carried by loop.py.
+    q3 = lambda q, n: np.broadcast_to(np.asarray(q)[:, None], (n, 3)) if np.ndim(q) == 1 else np.asarray(q)
+    pol = lambda k, pL, pM, pH, q, al: pol_(k, pL, pM, pH, *q3(q, pL.shape[0]).T, al)
+    lrn = lambda k, a, pL, pM, pH, q: lrn_(k, a, pL, pM, pH, *q3(q, pL.shape[0]).T)       # [n, resp, b, i]
+    val = lambda a, pL, pM, pH, q, al: val_(a, pL, pM, pH, *q3(q, pL.shape[0]).T, al)
 
-    def late(pL, pM, pH, po):
+    def late(pL, pM, pH, q):
         """The reply is late: alarm, P(budget) and P(action | budget), for every run."""
         n = pL.shape[0]
         fast = bel(np.zeros(n, int), pL, pM, pH)[:, Reply.LATER, Benev.LOW]
         al = alarm_level(fast, p["w_close"], p["hazard"], p["regulate"])
-        pa_k = np.stack([pol(np.full(n, k), pL, pM, pH, po, al) for k in range(3)], axis=1)   # [n, k, a]
-        eu = np.stack([val(np.full(n, a), pL, pM, pH, po, al) for a in range(4)], axis=1)       # [n, a]
+        pa_k = np.stack([pol(np.full(n, k), pL, pM, pH, q, al) for k in range(3)], axis=1)   # [n, k, a]
+        eu = np.stack([val(np.full(n, a), pL, pM, pH, q, al) for a in range(4)], axis=1)       # [n, a]
         pk = budget_from_value(pa_k, eu, al, p["v_learn"], p["c0"], p["t_think"], p["beta_meta"])
         return al, pk, pa_k
 
-    return dict(bel=bel, pol=pol, lrn=lrn, own=own, ini=ini, val=val, late=late)
+    return dict(bel=bel, pol=pol, lrn=lrn, ini=ini, val=val, late=late)
 
 
 def snapshot(p, prior=None, p_own=None):

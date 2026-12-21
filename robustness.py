@@ -21,10 +21,10 @@ import jax.numpy as np
 from jax.scipy.stats import binom
 from memo import memo
 from core import (Action, Benev, Reply, Resp, Irr, WARMTH, WORLD, BENEV_GIVEN_KIND, WARM_GIVEN_KIND, PERSONAS,
-                  TRUE_PARTNER, persona, belief, policy, action_value, learn, learn_own, initiate, own_prior, reply_utility, can_do,
+                  TRUE_PARTNER, persona, belief, policy, action_value, learn, initiate, own_prior, reply_utility, can_do,
                   snapshot)
 from treatments import (Intent, Said, intent_prior, mbt, tfp, people, reparent, SPLIT_ACT, WHOLE_ACT)
-from loop import true_reply_probs
+from loop import true_reply_probs, own_given_benev
 
 AP = argparse.ArgumentParser()
 AP.add_argument("--paper", default=str(Path(__file__).with_name("out")))
@@ -36,14 +36,14 @@ S, R, T = ARGS.draws, ARGS.runs, 40
 
 # ============================================================================ shared: vectorized person model
 BEL = jax.jit(jax.vmap(lambda k, pL, pM, pH: belief(k, pL, pM, pH, **WORLD)))
-POL = jax.jit(jax.vmap(lambda k, pL, pM, pH, po, irr, al, wc, wr, ac, mc, tw, ta, tm, ra, ga, be: policy(
-    k, pL, pM, pH, po, irr, **WORLD, alarm=al, w_close=wc, w_rej=wr, ask_cost=ac, many_cost=mc, t_wait=tw, t_ask=ta,
-    t_many=tm, r_ask=ra, g_access=ga, beta=be)))
-VAL = jax.jit(jax.vmap(lambda a, pL, pM, pH, po, irr, al, wc, wr, ac, mc, tw, ta, tm: action_value(
-    2, a, pL, pM, pH, po, irr, **WORLD, alarm=al, w_close=wc, w_rej=wr, ask_cost=ac, many_cost=mc, t_wait=tw,
+# qL, qM, qH: P(own part | goodwill), from the joint belief over goodwill and one's own part (loop.py)
+POL = jax.jit(jax.vmap(lambda k, pL, pM, pH, qL, qM, qH, irr, al, wc, wr, ac, mc, tw, ta, tm, ra, ga, be: policy(
+    k, pL, pM, pH, qL, qM, qH, irr, **WORLD, alarm=al, w_close=wc, w_rej=wr, ask_cost=ac, many_cost=mc, t_wait=tw,
+    t_ask=ta, t_many=tm, r_ask=ra, g_access=ga, beta=be)))
+VAL = jax.jit(jax.vmap(lambda a, pL, pM, pH, qL, qM, qH, irr, al, wc, wr, ac, mc, tw, ta, tm: action_value(
+    2, a, pL, pM, pH, qL, qM, qH, irr, **WORLD, alarm=al, w_close=wc, w_rej=wr, ask_cost=ac, many_cost=mc, t_wait=tw,
     t_ask=ta, t_many=tm)))
-LRN = jax.jit(jax.vmap(lambda k, a, pL, pM, pH, po, irr: learn(k, a, pL, pM, pH, po, irr, **WORLD)))
-OWN = jax.jit(jax.vmap(lambda k, a, pL, pM, pH, po, irr: learn_own(k, a, pL, pM, pH, po, irr, **WORLD)))
+LRN = jax.jit(jax.vmap(lambda k, a, pL, pM, pH, qL, qM, qH, irr: learn(k, a, pL, pM, pH, qL, qM, qH, irr, **WORLD)))
 INI = jax.jit(jax.vmap(lambda pL, pM, pH, wc, wr, bc, be: initiate(pL, pM, pH, wc, wr, bc, be)[1]))
 
 
@@ -79,13 +79,14 @@ def draw(name, n, **fixed):
 def late(d, prior=None, p_own=None):
     """One late reply, for every draw: alarm, P(budget), P(action | budget), P(action)."""
     prior = d["prior"] if prior is None else prior
-    po = d["p_own"] if p_own is None else p_own
+    po = onp.asarray(d["p_own"] if p_own is None else p_own)      # [n] (independent of goodwill) or [n, 3]
     n = prior.shape[0]
+    q = onp.broadcast_to(po[:, None], (n, 3)) if po.ndim == 1 else po
     pL, pM, pH = (np.asarray(prior[:, i]) for i in range(3))
     fast = onp.asarray(BEL(np.zeros(n, int), pL, pM, pH))[:, Reply.LATER, Benev.LOW]
     al = (1 - d["regulate"]) * d["hazard"] * d["w_close"] * fast
-    vargs = [np.asarray(x) for x in (po, d["irr"], al, d["w_close"], d["w_rej"], d["ask_cost"], d["many_cost"],
-                                     d["t_wait"], d["t_ask"], d["t_many"])]
+    vargs = [np.asarray(x) for x in (q[:, 0], q[:, 1], q[:, 2], d["irr"], al, d["w_close"], d["w_rej"],
+                                     d["ask_cost"], d["many_cost"], d["t_wait"], d["t_ask"], d["t_many"])]
     args = vargs + [np.asarray(x) for x in (d["r_ask"], d["g_access"], d["beta"])]
     pa_k = onp.stack([onp.asarray(POL(np.full(n, k), pL, pM, pH, *args)) for k in range(3)], 1)
     eu = onp.stack([onp.asarray(VAL(np.full(n, a), pL, pM, pH, *vargs)) for a in range(4)], 1)
@@ -121,10 +122,13 @@ def loop(d, force_contact=False, seed=0):
     n = dd["prior"].shape[0]
     p_reason, p_now = true_reply_probs(TRUE_PARTNER)
     warm_true = float(WARMTH[int(TRUE_PARTNER["benev"])])
-    B = dd["prior"].copy(); po = dd["p_own"].copy(); skip = onp.zeros(n, int); nresp = onp.zeros(n)
-    start = B[:, 2].copy()
+    own0 = onp.stack([1 - dd["p_own"], dd["p_own"]], 1)
+    J = dd["prior"][:, :, None] * own0[:, None, :]                 # joint belief over (goodwill, own part)
+    skip = onp.zeros(n, int); nresp = onp.zeros(n)
+    start = dd["prior"][:, 2].copy()
     for t in range(T):
-        al, pk, pa_k, _ = late(dd, prior=B, p_own=po)
+        B, Q = J.sum(2), own_given_benev(J)
+        al, pk, pa_k, _ = late(dd, prior=B, p_own=Q)
         pL, pM, pH = (np.asarray(B[:, i]) for i in range(3))
         p_bid = onp.ones(n) if force_contact else onp.asarray(INI(pL, pM, pH, *(np.asarray(dd[k]) for k in
                                                                           ("w_close", "w_rej", "bid_cost", "beta"))))
@@ -132,18 +136,20 @@ def loop(d, force_contact=False, seed=0):
         reason = sample_rows(onp.tile(p_reason, (n, 1)), rng.random(n))
         now = rng.random(n) < p_now[reason]
         b_now = onp.asarray(BEL(np.full(n, 2), pL, pM, pH))[:, Reply.NOW, :]
+        j_now = b_now[:, :, None] * onp.stack([1 - Q, Q], 2)
         k = sample_rows(pk, rng.random(n))
         a = sample_rows(pa_k[onp.arange(n), k], rng.random(n))
         pw = warm_true * (1 - dd["irr"] * TRUE_PARTNER["irritable"] * (a == Action.SEND_MANY))
         resp = onp.where(a == Action.WITHDRAW, Resp.NONE, onp.where(rng.random(n) < pw, Resp.WARM, Resp.COLD))
-        L = onp.asarray(LRN(np.asarray(k), np.asarray(a), pL, pM, pH, np.asarray(po), np.asarray(dd["irr"])))
-        O = onp.asarray(OWN(np.asarray(k), np.asarray(a), pL, pM, pH, np.asarray(po), np.asarray(dd["irr"])))
+        L = onp.asarray(LRN(np.asarray(k), np.asarray(a), pL, pM, pH, *(np.asarray(Q[:, j]) for j in range(3)),
+                            np.asarray(dd["irr"])))                                   # [n, resp, b, i]
         late_ = active & ~now
-        B = onp.where((active & now)[:, None], b_now, onp.where(late_[:, None], L[onp.arange(n), resp], B))
-        po = onp.where(late_, O[onp.arange(n), resp], po)
+        J = onp.where((active & now)[:, None, None], j_now,
+                      onp.where(late_[:, None, None], L[onp.arange(n), resp], J))
         nresp += late_ & (resp != Resp.NONE)
         wp = 0 if force_contact else dd["withdraw_periods"]
         skip = onp.where(late_ & (a == Action.WITHDRAW), wp, onp.maximum(skip - 1, 0)).astype(int)
+    B = J.sum(2)
     per = lambda x: x.reshape(-1, R).mean(1)
     return dict(start_high=per(start), end_high=per(B[:, 2]), start_low=per(dd["prior"][:, 0]), end_low=per(B[:, 0]),
                 nresp=per(nresp))

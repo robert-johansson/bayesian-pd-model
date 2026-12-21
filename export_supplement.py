@@ -44,11 +44,12 @@ def cut(path, names):
 GROUPS = {
     "core_domains.py": (HERE / "core.py", ["Benev", "Reason", "Reply", "Budget", "Irr", "Action", "Kind", "Bid",
                                            "Resp", "WARMTH", "BENEV_GIVEN_KIND", "WARM_GIVEN_KIND"]),
-    "core_helpers.py": (HERE / "core.py", ["benev_prior", "reason_prior", "own_prior", "reply_utility", "can_do",
+    "core_helpers.py": (HERE / "core.py", ["benev_prior", "reason_prior", "own_prior", "own_prior_given",
+                                           "reply_utility", "can_do",
                                            "resp_model", "payoff", "avail", "bid_resp", "bid_payoff",
                                            "alarm_level", "budget_from_value", "prior_from_hyper",
                                            "make_prior"]),
-    "core_memo.py": (HERE / "core.py", ["belief", "initiate", "policy", "action_value", "learn", "learn_own"]),
+    "core_memo.py": (HERE / "core.py", ["belief", "initiate", "policy", "action_value", "learn"]),
     "treat_dbt_mbt.py": (HERE / "treatments.py", ["dbt", "Intent", "Said", "ACCURACY", "intent_prior", "say_model",
                                                  "reflections", "mbt", "mbt_trust"]),
     "treat_tfp.py": (HERE / "treatments.py", ["Struct", "Act", "SPLIT_ACT", "WHOLE_ACT", "struct_prior",
@@ -56,7 +57,7 @@ GROUPS = {
     "treat_gpm_st.py": (HERE / "treatments.py", ["Member", "kind_prior", "many_people", "people", "benev_given_kind",
                                                 "member_prior", "one_person", "reparent", "reparent_this",
                                                 "gpm_course"]),
-    "loop.py": (HERE / "loop.py", ["true_reply_probs", "run_loop"]),
+    "loop.py": (HERE / "loop.py", ["true_reply_probs", "own_given_benev", "run_loop"]),
 }
 for fname, (path, names) in GROUPS.items():
     (OUT / "listings" / fname).write_text(cut(path, names))
