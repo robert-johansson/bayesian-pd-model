@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+message: "If you use this code, please cite it as below."
+title: "bayesian-pd-model: a Bayesian cognitive-science model of personality disorder"
+authors:
+  - family-names: Johansson
+    given-names: Robert
+    affiliation: "Department of Psychology, Stockholm University"
+version: 0.1.0
+license: MIT
+repository-code: "https://github.com/robert-johansson/bayesian-pd-model"
+keywords:
+  - personality disorder
+  - ICD-11
+  - Bayesian cognitive science
+  - theory of mind
+  - probabilistic programming
+  - memo

@@ -1,0 +1,330 @@
+"""The person: one Bayesian decision-theory model (the paper's Section 3; Supplementary Material S3).
+
+The person ("me") has an intact, adult theory of mind. They infer a partner's goodwill from behaviour (inverse
+planning), choose actions by expected utility (softmax), and decide how much to think under time pressure
+(resource rationality). No Moors/GDT layer: everything is priors, likelihoods, utilities and computation.
+
+The seven slots (where people differ, and where treatments act):
+  S1 priors about others      benev_prior (this partner); hyper_* (people in general)        -> TFP, GPM, SFT
+  S2 why others say things    intent priors for communicators (treatments.py, MBT)            -> MBT
+  S3 goals                    w_close, w_rej                                                   -> (SFT: needs)
+  S4 own feelings as evidence not in v0 (see the note)                                         -> (ISTDP, SFT)
+  S5 thinking under pressure  alarm -> budget over explanations considered (graded truncation)-> DBT, MBT
+  S6 repertoire and access    r_ask (learned?), g_access (lost under alarm?)                   -> DBT
+  S7 the environment          how the partner actually responds, incl. to one's own actions    -> DBT, GPM
+
+The rule for treatments (treatments.py): they act only through what the person OBSERVES, what they CAN DO and
+the STATE they think in; never by setting beliefs or parameters directly. This is our convention: treatments are
+applied between runs, in Python. memo checks the corresponding rule ("no mind control") only within one program, so it
+would become a language-level guarantee only if therapist and patient were agents in one memo program.
+
+Episode (the paper's Box 2): the person messages a partner; the reply comes late. Across periods, the person learns about
+this partner from the reply timing and from how the partner responds to what the person then does.
+
+All parameter values are illustrative (hand-set), not fitted. Status: v0, 2026-12-21.
+"""
+import jax
+import jax.numpy as np
+from jax.scipy.stats import binom
+from memo import memo
+from enum import IntEnum
+
+
+# ============================================================================ domains
+class Benev(IntEnum):     # the partner's goodwill toward me
+    LOW = 0
+    MID = 1
+    HIGH = 2
+
+class Reason(IntEnum):    # why the partner might be late
+    FREE = 0              # saw it and could reply (the default explanation)
+    BUSY = 1              # a circumstance
+    UNSEEN = 2            # a fact about the partner's mind: they don't know there is a message
+
+class Reply(IntEnum):
+    NOW = 0
+    LATER = 1
+
+class Budget(IntEnum):    # S5: which explanations I consider, in order of accessibility
+    DEFAULT_ONLY = 0
+    ADD_BUSY = 1
+    ADD_UNSEEN = 2
+
+class Irr(IntEnum):       # does my sending many messages make this partner cold? (my own part)
+    NO = 0
+    YES = 1
+
+class Action(IntEnum):
+    WAIT = 0              # bear it until the reply comes
+    ASK_ONCE = 1          # one clear, calm question (a skill: may be unlearned or lost under alarm)
+    SEND_MANY = 2         # many messages: relieves the alarm now
+    WITHDRAW = 3          # pull back: no rejection, no closeness, and no data for a while
+
+class Kind(IntEnum):      # S1, one level up: what people in general are like (an overhypothesis)
+    HARSH = 0
+    MIXED = 1
+    KIND = 2
+
+class Bid(IntEnum):       # do I reach out at all this period?
+    NO = 0
+    YES = 1
+
+class Resp(IntEnum):      # how the partner responds to what I do
+    WARM = 0
+    COLD = 1
+    NONE = 2              # nothing to observe (I withdrew)
+
+
+# ============================================================================ the world as the person represents it
+WARMTH = np.array([0.2, 0.6, 0.9])          # P(warm response | goodwill), before any irritation
+BENEV_GIVEN_KIND = np.array([[0.60, 0.30, 0.10],    # HARSH: most people have little goodwill
+                             [0.25, 0.50, 0.25],    # MIXED
+                             [0.10, 0.30, 0.60]])   # KIND
+WARM_GIVEN_KIND = BENEV_GIVEN_KIND @ WARMTH       # P(a stranger responds warmly | kind): 0.39, 0.575, 0.74
+
+def prior_from_hyper(h):
+    """A new person's goodwill, given my belief about people in general: sum_g P(g) P(benev | g)."""
+    return np.asarray(h) @ BENEV_GIVEN_KIND
+
+@jax.jit
+def benev_prior(b, pL, pM, pH):
+    return np.array([pL, pM, pH])[b]
+
+@jax.jit
+def reason_prior(r, k, p_busy, p_unseen):
+    """Prior over the partner's situation, restricted to the explanations within budget k (memo normalises)."""
+    full = np.array([1.0 - p_busy - p_unseen, p_busy, p_unseen])
+    return full[r] * (r <= k)
+
+@jax.jit
+def own_prior(i, p_own):
+    return np.where(i == 1, p_own, 1.0 - p_own)
+
+@jax.jit
+def reply_utility(reply, b, r, benefit, cost_free, cost_busy):
+    """The partner replies now if their goodwill times the benefit to me exceeds the cost to them."""
+    rho = np.array([0.0, 0.5, 1.0])[b]
+    cost = np.array([cost_free, cost_busy, 0.0])[r]
+    return np.where(reply == 0, rho * benefit - cost, 0.0)
+
+@jax.jit
+def can_do(reply, r):
+    """An unseen message cannot be answered now."""
+    return np.where((r == 2) & (reply == 0), 0.0, 1.0)
+
+@jax.jit
+def resp_model(resp, b, act, irritable, irr):
+    """How the partner responds to my action. Many messages make an irritable partner colder (S7)."""
+    pw = WARMTH[b] * (1.0 - irr * irritable * (act == 2))
+    p = np.array([pw, 1.0 - pw, 0.0])[resp]
+    return np.where(act == 3, 1.0 * (resp == 2), p)
+
+@jax.jit
+def payoff(act, resp, alarm, w_close, w_rej, ask_cost, wait_cost, relief, many_cost):
+    """S3: closeness if warm, the pain of rejection if cold; plus what each action costs or relieves now:
+    waiting means bearing the alarm; asking exposes; many messages relieve the alarm but cost effort and dignity."""
+    out = np.array([w_close, -w_rej, 0.0])[resp]
+    now = np.array([-wait_cost * alarm, -ask_cost, relief * alarm - many_cost, 0.0])[act]
+    return out + now
+
+@jax.jit
+def avail(act, alarm, r_ask, g_access):
+    """S6: asking clearly must be in the repertoire (r_ask) and reachable under alarm (g_access)."""
+    return np.array([1.0, r_ask * np.exp(-g_access * alarm), 1.0, 1.0])[act]
+
+
+@jax.jit
+def bid_resp(resp, b, bid):
+    """If I reach out, the partner responds warmly or coldly; if I don't, there is nothing to observe."""
+    p = np.array([WARMTH[b], 1.0 - WARMTH[b], 0.0])[resp]
+    return np.where(bid == 0, 1.0 * (resp == 2), p)
+
+@jax.jit
+def bid_payoff(bid, resp, w_close, w_rej, bid_cost):
+    return np.array([w_close, -w_rej, 0.0])[resp] - bid_cost * bid
+
+
+# ============================================================================ the person: inference, choice, learning
+@memo
+def initiate[x: Bid](pL, pM, pH, w_close, w_rej, bid_cost, beta):
+    """Do I reach out at all? Not reaching out is safe, and it also yields no evidence (the hot stove)."""
+    me: thinks[
+        partner: given(benev in Benev, wpp=benev_prior(benev, pL, pM, pH))
+    ]
+    me: wants(u=bid_payoff(bid, partner.resp, w_close, w_rej, bid_cost))
+    me: chooses(bid in Bid, wpp=exp(beta * EU[u]))
+    me: thinks[
+        partner: knows(bid),
+        partner: chooses(resp in Resp, wpp=bid_resp(resp, benev, bid))
+    ]
+    return Pr[me.bid == x]
+
+
+@memo
+def belief[rep: Reply, b: Benev](k, pL, pM, pH, p_busy, p_unseen, beta_o, benefit, cost_free, cost_busy):
+    """After the reply comes now or late, how much goodwill do I think the partner has (explanations within k)?"""
+    me: thinks[
+        partner: given(benev in Benev, wpp=benev_prior(benev, pL, pM, pH)),
+        partner: given(reason in Reason, wpp=reason_prior(reason, k, p_busy, p_unseen)),
+        partner: chooses(reply in Reply, wpp=can_do(reply, reason)
+                         * exp(beta_o * reply_utility(reply, benev, reason, benefit, cost_free, cost_busy)))
+    ]
+    me: observes [partner.reply] is rep
+    me: knows(b)
+    return me[Pr[partner.benev == b]]
+
+
+@memo
+def policy[a: Action](k, pL, pM, pH, p_own, irr, p_busy, p_unseen, beta_o, benefit, cost_free, cost_busy,
+                                 alarm, w_close, w_rej, ask_cost, wait_cost, relief, many_cost, r_ask, g_access, beta):
+    """The reply is late. With explanations within k, which action do I choose? (expected utility, softmax)"""
+    me: thinks[
+        partner: given(benev in Benev, wpp=benev_prior(benev, pL, pM, pH)),
+        partner: given(reason in Reason, wpp=reason_prior(reason, k, p_busy, p_unseen)),
+        partner: given(irritable in Irr, wpp=own_prior(irritable, p_own)),
+        partner: chooses(reply in Reply, wpp=can_do(reply, reason)
+                         * exp(beta_o * reply_utility(reply, benev, reason, benefit, cost_free, cost_busy)))
+    ]
+    me: observes_that [partner.reply == {Reply.LATER}]
+    me: wants(u=payoff(act, partner.resp, alarm, w_close, w_rej, ask_cost, wait_cost, relief, many_cost))
+    me: chooses(act in Action, wpp=avail(act, alarm, r_ask, g_access) * exp(beta * EU[u]))
+    me: thinks[
+        partner: knows(act),
+        partner: chooses(resp in Resp, wpp=resp_model(resp, benev, act, irritable, irr))
+    ]
+    return Pr[me.act == a]
+
+
+@memo
+def learn[r: Resp, b: Benev](k, a, pL, pM, pH, p_own, irr, p_busy, p_unseen, beta_o, benefit,
+                                                   cost_free, cost_busy):
+    """After a late reply, my action a and the partner's response r: what do I now believe about their goodwill?"""
+    me: thinks[
+        partner: given(benev in Benev, wpp=benev_prior(benev, pL, pM, pH)),
+        partner: given(reason in Reason, wpp=reason_prior(reason, k, p_busy, p_unseen)),
+        partner: given(irritable in Irr, wpp=own_prior(irritable, p_own)),
+        partner: chooses(reply in Reply, wpp=can_do(reply, reason)
+                         * exp(beta_o * reply_utility(reply, benev, reason, benefit, cost_free, cost_busy))),
+        partner: chooses(resp in Resp, wpp=resp_model(resp, benev, a, irritable, irr))
+    ]
+    me: observes_that [partner.reply == {Reply.LATER}]
+    me: observes [partner.resp] is r
+    me: knows(b)
+    return me[Pr[partner.benev == b]]
+
+
+@memo
+def learn_own[r: Resp](k, a, pL, pM, pH, p_own, irr, p_busy, p_unseen, beta_o, benefit,
+                                             cost_free, cost_busy):
+    """...and how likely do I now think it is that my many messages make them cold? (counting my own part)"""
+    me: thinks[
+        partner: given(benev in Benev, wpp=benev_prior(benev, pL, pM, pH)),
+        partner: given(reason in Reason, wpp=reason_prior(reason, k, p_busy, p_unseen)),
+        partner: given(irritable in Irr, wpp=own_prior(irritable, p_own)),
+        partner: chooses(reply in Reply, wpp=can_do(reply, reason)
+                         * exp(beta_o * reply_utility(reply, benev, reason, benefit, cost_free, cost_busy))),
+        partner: chooses(resp in Resp, wpp=resp_model(resp, benev, a, irritable, irr))
+    ]
+    me: observes_that [partner.reply == {Reply.LATER}]
+    me: observes [partner.resp] is r
+    return me[Pr[partner.irritable == {Irr.YES}]]
+
+
+# ============================================================================ thinking under pressure (S5)
+def softplus_k(x, k=20.0):
+    return (np.maximum(k * x, 0.0) + np.log1p(np.exp(-np.abs(k * x)))) / k
+
+def alarm_level(p_low_fast, w_close, kappa, tau, regulate):
+    """Alarm from the fast appraisal (default explanation only), above threshold tau. `regulate` is the share of
+    the alarm the person brings down with their own skills (DBT distress tolerance); 0 if they have none."""
+    return (1.0 - regulate) * kappa * softplus_k(w_close * p_low_fast - tau)
+
+def budget_dist(alarm, v_comp, c0, eta, beta_meta):
+    """Resource-rational budget: each further explanation is worth v_comp and costs c0 * (1 + eta * alarm)."""
+    k = np.arange(3.0)
+    score = beta_meta * k * (v_comp - c0 * (1.0 + eta * alarm))
+    return jax.nn.softmax(score)
+
+
+# ============================================================================ parameters
+WORLD = dict(p_busy=0.3, p_unseen=0.2, beta_o=3.0, benefit=1.0, cost_free=0.1, cost_busy=1.0)
+
+def make_prior(psi_split, psi_bad, hyper):
+    """S1 for a new partner: with weight psi_split a split model (all-bad with prob psi_bad, else all-good; credit:
+    Story et al. 2024), otherwise a whole, graded model drawn from my belief about people in general (hyper).
+    TFP acts on psi_split; GPM and SFT act on hyper."""
+    split = np.array([psi_bad, 0.0, 1.0 - psi_bad])
+    return psi_split * split + (1.0 - psi_split) * prior_from_hyper(hyper)
+
+BASE = dict(kappa=1.2, tau=0.2, v_comp=1.0, c0=0.4, eta=1.0, beta_meta=4.0,
+            ask_cost=0.05, wait_cost=0.6, relief=0.5, many_cost=0.4, beta=4.0, irr=0.6,
+            r_ask=1.0, g_access=0.0, regulate=0.0, withdraw_periods=3, bid_cost=0.05)
+
+# Fictional composites, as in the paper's Box 2. Same machinery; different settings. `trust` = prior on a helper's intent
+# (helpful, hostile), used by MBT.
+PERSONAS = {
+    # Alarm-driven: much at stake, a low threshold, a steep cost of thinking under alarm; asking clearly is in the
+    # repertoire but hard to reach when alarmed; she has rarely considered that her messages put him off; a split
+    # model of people; suspicious of helpers.
+    "Elin": dict(psi_split=0.6, psi_bad=0.5, hyper=np.array([0.20, 0.50, 0.30]), p_own=0.05, trust=(0.4, 0.3),
+                 w_close=2.0, w_rej=1.0, kappa=1.0, tau=0.1, eta=2.0, relief=0.8, g_access=1.5),
+    # Calm withdrawal: rejection weighs heavily; little alarm; pulling back is the safe bet; a harsh belief about
+    # people in general, without splitting.
+    "Mikael": dict(psi_split=0.0, psi_bad=0.5, hyper=np.array([0.55, 0.35, 0.10]), p_own=0.2, trust=(0.5, 0.15),
+                   w_close=1.0, w_rej=1.5, kappa=1.0, tau=0.4, eta=0.5, relief=0.2, g_access=0.0),
+    # Reference: a mostly whole model of people, a benign belief about people in general, moderate stakes.
+    "reference": dict(psi_split=0.1, psi_bad=0.3, hyper=np.array([0.0, 0.4, 0.6]), p_own=0.2, trust=(0.7, 0.05),
+                      w_close=1.0, w_rej=0.8, kappa=1.5, tau=0.3, eta=0.5, relief=0.3, g_access=0.0),
+}
+
+def persona(name, **override):
+    """Settings for a persona, with overrides; the prior about a new partner is derived from psi_split and hyper."""
+    p = dict(BASE)
+    p.update(PERSONAS[name])
+    p.update(override)
+    if "prior" not in override:
+        p["prior"] = make_prior(p["psi_split"], p["psi_bad"], p["hyper"])
+    return p
+
+# The actual partner (S7): high goodwill, often busy, and put off by many messages.
+TRUE_PARTNER = dict(benev=Benev.HIGH, irritable=1, p_busy=0.35, p_unseen=0.25)
+
+
+# ============================================================================ one late reply, all runs at once
+POLICY_KEYS = ("w_close", "w_rej", "ask_cost", "wait_cost", "relief", "many_cost", "r_ask", "g_access", "beta")
+
+def make_step(p):
+    """Vectorised (over runs) functions for persona settings p: fast appraisal, alarm, budget, action, learning."""
+    fixed = {key: p[key] for key in POLICY_KEYS}
+    bel = jax.jit(jax.vmap(lambda k, pL, pM, pH: belief(k, pL, pM, pH, **WORLD)))
+    pol = jax.jit(jax.vmap(lambda k, pL, pM, pH, po, al: policy(k, pL, pM, pH, po, p["irr"], **WORLD, alarm=al,
+                                                                **fixed)))
+    lrn = jax.jit(jax.vmap(lambda k, a, pL, pM, pH, po: learn(k, a, pL, pM, pH, po, p["irr"], **WORLD)))
+    own = jax.jit(jax.vmap(lambda k, a, pL, pM, pH, po: learn_own(k, a, pL, pM, pH, po, p["irr"], **WORLD)))
+    ini = jax.jit(jax.vmap(lambda pL, pM, pH: initiate(pL, pM, pH, p["w_close"], p["w_rej"], p["bid_cost"],
+                                                        p["beta"])[Bid.YES]))
+
+    def late(pL, pM, pH, po):
+        """The reply is late: alarm, P(budget) and P(action | budget), for every run."""
+        n = pL.shape[0]
+        fast = bel(np.zeros(n, int), pL, pM, pH)[:, Reply.LATER, Benev.LOW]
+        al = alarm_level(fast, p["w_close"], p["kappa"], p["tau"], p["regulate"])
+        pk = jax.vmap(lambda a: budget_dist(a, p["v_comp"], p["c0"], p["eta"], p["beta_meta"]))(al)
+        pa_k = np.stack([pol(np.full(n, k), pL, pM, pH, po, al) for k in range(3)], axis=1)   # [n, k, a]
+        return al, pk, pa_k
+
+    return dict(bel=bel, pol=pol, lrn=lrn, own=own, ini=ini, late=late)
+
+
+def snapshot(p, prior=None, p_own=None):
+    """One late reply for one person: alarm, P(budget), P(action) mixed over budgets."""
+    prior = p["prior"] if prior is None else prior
+    po = p["p_own"] if p_own is None else p_own
+    f = make_step(p)
+    one = lambda x: np.array([float(x)])
+    al, pk, pa_k = f["late"](one(prior[0]), one(prior[1]), one(prior[2]), one(po))
+    mix = (pk[0][:, None] * pa_k[0]).sum(0)
+    return dict(alarm=float(al[0]), budget=pk[0], acts=mix)
+
+def fmt_acts(acts):
+    return " ".join(f"{Action(i).name}={float(x):.2f}" for i, x in enumerate(acts))
