@@ -4,7 +4,7 @@ A Bayesian cognitive-science model of personality disorder, in the tradition of 
 written in the probabilistic programming language [memo](https://github.com/kach/memo). This repository contains the
 code behind:
 
-> Johansson, R. *Personality disorder as self-confirming social learning: a Bayesian cognitive-science model for
+> Johansson, R. *Personality disorder as gated social learning: a Bayesian cognitive-science model for
 > dimensional case formulation and treatment.* Manuscript in preparation for *Frontiers in Psychiatry*.
 
 **This branch (`v0.4-rewrite`) is a working copy for the rewritten manuscript.** The model itself is unchanged from
