@@ -1,8 +1,9 @@
 """Data for the paper's Figures 3 and 4, written as TeX macros into <paper>/figures/.
 
 Re-runs the same simulations as run_v4.py (same seeds), checks every plotted number against results.md, and writes:
-  figures/figure3_data.tex  (A: P(HIGH) per period for Elin, Mikael, reference; B: procedure x persona matrix;
-                             C: MBT order effect and TFP frame x confrontation)
+  figures/figure3_data.tex  (A: P(HIGH) per period for Elin, Mikael, reference; B: MBT order effect;
+                             C: TFP frame x confrontation. The procedure x persona matrix is no longer a panel;
+                             it is reported only in the Supplementary Material, results part 4)
   figures/figure4_data.tex  (persona settings for the signature panel)
 Run from this folder:  python figures_v4_data.py [--paper DIR]   (default DIR: ./out)
 """
@@ -12,7 +13,7 @@ import numpy as onp
 from core import persona, snapshot
 from loop import run_loop
 from treatments import mbt_readout, tfp_course
-from run_v4 import apply, OPS, NAMES, T, N
+from run_v4 import NAMES, T, N
 
 import argparse
 _ap = argparse.ArgumentParser()
@@ -50,33 +51,21 @@ def main():
         lines.append(f"\\def\\traceA{cname}{{{coords}}}")
         lines.append(f"\\def\\endA{cname}{{{ys[-1]:.2f}}}")
 
-    # ---------------- B: procedure x persona, P(HIGH) after T periods
-    for name in NAMES:
-        row = []
-        for op in OPS:
-            p, _ = apply(name, op)
-            _, end = run_loop(p, T=T, N=N)
-            row.append(end["p_high"])
-        m = re.search(rf"\| {name} \| (.+) \|\n", RESULTS.split("## 4.")[1])
-        cells = [c.strip().split(" ")[0] for c in m.group(1).split("|")]
-        assert [f"{v:.2f}" for v in row] == cells, f"B {name}: {row} != {cells}"
-        lines.append(f"\\def\\rowB{name.capitalize()}{{{','.join(f'{v:.2f}' for v in row)}}}")
-
-    # ---------------- C1: MBT order effect (Elin's trust settings)
+    # ---------------- B: MBT order effect (Elin's trust settings)
     pe = persona("Elin")
     first = mbt_readout(*pe["trust"], pe["p_own"], 0, 0)
     trust = mbt_readout(*pe["trust"], pe["p_own"], 12, 10)
-    check("C1 testimony first own", first["own_after"], r"\| Elin \(.*?\) \| testimony first \| [0-9.]+ \| ([0-9.]+) \|")
-    check("C1 trust first hostile", trust["hostile_after"], r"\| Elin \(.*?\) \| trust first \| [0-9.]+ \| [0-9.]+ \| ([0-9.]+) \|")
+    check("B testimony first own", first["own_after"], r"\| Elin \(.*?\) \| testimony first \| [0-9.]+ \| ([0-9.]+) \|")
+    check("B trust first hostile", trust["hostile_after"], r"\| Elin \(.*?\) \| trust first \| [0-9.]+ \| [0-9.]+ \| ([0-9.]+) \|")
     lines += [f"\\def\\cOwnBefore{{{pe['p_own']:.2f}}}", f"\\def\\cHostBefore{{{pe['trust'][1]:.2f}}}",
               f"\\def\\cOwnFirst{{{first['own_after']:.2f}}}", f"\\def\\cHostFirst{{{first['hostile_after']:.2f}}}",
               f"\\def\\cOwnTrust{{{trust['own_after']:.2f}}}", f"\\def\\cHostTrust{{{trust['hostile_after']:.2f}}}"]
 
-    # ---------------- C2: TFP frame x confrontation (Elin, 40 sessions)
+    # ---------------- C: TFP frame x confrontation (Elin, 40 sessions)
     for conf, cname in ((False, "No"), (True, "Yes")):
         for frame, fname in ((False, "No"), (True, "Yes")):
             r = tfp_course(pe["psi_split"], conf, frame)
-            check(f"C2 {cname}{fname}", r["p_split"],
+            check(f"C {cname}{fname}", r["p_split"],
                   rf"\| {cname.lower()} \| {fname.lower()} \| ([0-9.]+) \|")
             lines.append(f"\\def\\tSplit{cname}{fname}{{{r['p_split']:.2f}}}")
             lines.append(f"\\def\\tKept{cname}{fname}{{{r['retained']:.2f}}}")

@@ -274,10 +274,10 @@ own_f, own_t = first[:, Irr.YES].sum(1), trust[:, Irr.YES].sum(1)
 host_f, host_t = first[:, :, Intent.HOSTILE].sum(1), trust[:, :, Intent.HOSTILE].sum(1)
 MK = list(md)
 h = host_f > md["p_host"]
-record("MBT: raising her own part before trust makes the therapist look more hostile", "§5.3, Fig. 3C", h,
+record("MBT: raising her own part before trust makes the therapist look more hostile", "§5.3, Fig. 3B", h,
        explain(h, md, MK))
 h = own_t > own_f
-record("MBT: after trust is built, her own part is taken up more", "§5.3, Fig. 3C", h, explain(h, md, MK))
+record("MBT: after trust is built, her own part is taken up more", "§5.3, Fig. 3B", h, explain(h, md, MK))
 h = host_t < host_f
 record("MBT: after trust is built, the rupture is smaller", "§5.3", h, explain(h, md, MK))
 
@@ -349,7 +349,7 @@ GK = SCALED + ["hyper", "stakes", "warm"]
 h = eng_low > eng_full
 record("GPM: the same contacts are taken up more at low stakes", "§5.5", h, explain(h, gd, GK))
 h = drop_low > drop_full
-record("GPM: low stakes move the belief about people more", "§5.5, Fig. 3B", h, explain(h, gd, GK))
+record("GPM: low stakes move the belief about people more", "§5.5", h, explain(h, gd, GK))
 
 # ============================================================================ 6. schema therapy: the ceiling (§5.6)
 def one_person_post(h0, m, pw, n, k):
