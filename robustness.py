@@ -21,7 +21,7 @@ import jax.numpy as np
 from jax.scipy.stats import binom
 from memo import memo
 from core import (Action, Benev, Reply, Resp, Irr, WARMTH, WORLD, BENEV_GIVEN_KIND, WARM_GIVEN_KIND, PERSONAS,
-                  TRUE_PARTNER, persona, belief, policy, learn, learn_own, initiate, own_prior, reply_utility, can_do,
+                  TRUE_PARTNER, persona, belief, policy, action_value, learn, learn_own, initiate, own_prior, reply_utility, can_do,
                   snapshot)
 from treatments import (Intent, Said, intent_prior, mbt, tfp, people, reparent, SPLIT_ACT, WHOLE_ACT)
 from loop import true_reply_probs
@@ -36,16 +36,15 @@ S, R, T = ARGS.draws, ARGS.runs, 40
 
 # ============================================================================ shared: vectorized person model
 BEL = jax.jit(jax.vmap(lambda k, pL, pM, pH: belief(k, pL, pM, pH, **WORLD)))
-POL = jax.jit(jax.vmap(lambda k, pL, pM, pH, po, irr, al, wc, wr, ac, wa, rl, mc, ra, ga, be: policy(
-    k, pL, pM, pH, po, irr, **WORLD, alarm=al, w_close=wc, w_rej=wr, ask_cost=ac, wait_cost=wa, relief=rl,
-    many_cost=mc, r_ask=ra, g_access=ga, beta=be)))
+POL = jax.jit(jax.vmap(lambda k, pL, pM, pH, po, irr, al, wc, wr, ac, mc, tw, ta, tm, ra, ga, be: policy(
+    k, pL, pM, pH, po, irr, **WORLD, alarm=al, w_close=wc, w_rej=wr, ask_cost=ac, many_cost=mc, t_wait=tw, t_ask=ta,
+    t_many=tm, r_ask=ra, g_access=ga, beta=be)))
+VAL = jax.jit(jax.vmap(lambda a, pL, pM, pH, po, irr, al, wc, wr, ac, mc, tw, ta, tm: action_value(
+    2, a, pL, pM, pH, po, irr, **WORLD, alarm=al, w_close=wc, w_rej=wr, ask_cost=ac, many_cost=mc, t_wait=tw,
+    t_ask=ta, t_many=tm)))
 LRN = jax.jit(jax.vmap(lambda k, a, pL, pM, pH, po, irr: learn(k, a, pL, pM, pH, po, irr, **WORLD)))
 OWN = jax.jit(jax.vmap(lambda k, a, pL, pM, pH, po, irr: learn_own(k, a, pL, pM, pH, po, irr, **WORLD)))
 INI = jax.jit(jax.vmap(lambda pL, pM, pH, wc, wr, bc, be: initiate(pL, pM, pH, wc, wr, bc, be)[1]))
-
-
-def softplus20(x):
-    return (onp.maximum(20 * x, 0) + onp.log1p(onp.exp(-onp.abs(20 * x)))) / 20
 
 
 def make_prior(psi_split, psi_bad, hyper):
@@ -54,8 +53,8 @@ def make_prior(psi_split, psi_bad, hyper):
     return psi_split[:, None] * split + (1 - psi_split[:, None]) * whole
 
 
-SCALED = ["w_close", "w_rej", "kappa", "tau", "eta", "relief", "g_access", "beta", "c0", "v_comp", "ask_cost",
-          "wait_cost", "many_cost", "irr", "bid_cost", "beta_meta"]
+SCALED = ["w_close", "w_rej", "hazard", "g_access", "beta", "c0", "t_think", "v_learn", "ask_cost", "many_cost",
+          "t_wait", "t_ask", "t_many", "irr", "bid_cost", "beta_meta"]
 PROBS = {"p_own": (0.01, 0.95), "psi_bad": (0.05, 0.95), "irr": (0.05, 0.95)}
 
 
@@ -84,14 +83,31 @@ def late(d, prior=None, p_own=None):
     n = prior.shape[0]
     pL, pM, pH = (np.asarray(prior[:, i]) for i in range(3))
     fast = onp.asarray(BEL(np.zeros(n, int), pL, pM, pH))[:, Reply.LATER, Benev.LOW]
-    al = (1 - d["regulate"]) * d["kappa"] * softplus20(d["w_close"] * fast - d["tau"])
-    ks = onp.arange(3.0)
-    sc = d["beta_meta"][:, None] * ks[None] * (d["v_comp"][:, None] - d["c0"][:, None] * (1 + d["eta"][:, None] * al[:, None]))
-    pk = onp.exp(sc - sc.max(1, keepdims=True)); pk /= pk.sum(1, keepdims=True)
-    args = [np.asarray(x) for x in (po, d["irr"], al, d["w_close"], d["w_rej"], d["ask_cost"], d["wait_cost"],
-                                    d["relief"], d["many_cost"], d["r_ask"], d["g_access"], d["beta"])]
+    al = (1 - d["regulate"]) * d["hazard"] * d["w_close"] * fast
+    vargs = [np.asarray(x) for x in (po, d["irr"], al, d["w_close"], d["w_rej"], d["ask_cost"], d["many_cost"],
+                                     d["t_wait"], d["t_ask"], d["t_many"])]
+    args = vargs + [np.asarray(x) for x in (d["r_ask"], d["g_access"], d["beta"])]
     pa_k = onp.stack([onp.asarray(POL(np.full(n, k), pL, pM, pH, *args)) for k in range(3)], 1)
+    eu = onp.stack([onp.asarray(VAL(np.full(n, a), pL, pM, pH, *vargs)) for a in range(4)], 1)
+    V = onp.take_along_axis(eu, pa_k.argmax(2), 1)                        # value of the action chosen at each budget
+    ks = onp.arange(3.0)[None]
+    sc = d["beta_meta"][:, None] * ((V - V[:, :1]) + ks * d["v_learn"][:, None]
+                                    - ks * (d["c0"][:, None] + d["t_think"][:, None] * al[:, None]))
+    pk = onp.exp(sc - sc.max(1, keepdims=True)); pk /= pk.sum(1, keepdims=True)
     return al, pk, pa_k, (pk[:, :, None] * pa_k).sum(1)
+
+
+def base_draw(name):
+    """One 'draw' at the persona's own settings, to check the sweep model against core.py."""
+    p = persona(name)
+    d = {k: onp.array([float(p[k])]) for k in SCALED + list(PROBS) + ["r_ask", "regulate", "withdraw_periods"]}
+    d["prior"] = onp.asarray(p["prior"])[None]
+    return d
+
+
+for _name in PERSONAS:
+    assert onp.allclose(late(base_draw(_name))[3][0], onp.asarray(snapshot(persona(_name))["acts"]), atol=1e-5), \
+        f"sweep model != core.py for {_name}"
 
 
 def sample_rows(p, u):

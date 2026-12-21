@@ -15,7 +15,7 @@ parts, and everyone has all five:
 1. a layered model of others and of oneself (people in general, particular people, particular moments);
 2. inverse planning of what others do, and trust as an inference about why they say what they say;
 3. goals shared by everyone, with stakes that differ between people;
-4. resource-rational thinking: under alarm, fewer explanations are considered;
+4. resource-rational thinking: alarm is the felt cost of delay, and under alarm fewer explanations are considered;
 5. a repertoire of actions, chosen by expected value.
 
 Learning closes the loop: what the person does decides what they observe next. Personality disorder is modelled as what

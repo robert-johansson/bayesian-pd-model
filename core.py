@@ -2,14 +2,16 @@
 
 The person ("me") has an intact, adult theory of mind. They infer a partner's goodwill from behaviour (inverse
 planning), choose actions by expected utility (softmax), and decide how much to think under time pressure
-(resource rationality). No Moors/GDT layer: everything is priors, likelihoods, utilities and computation.
+(resource rationality). No Moors/GDT layer: everything is priors, likelihoods, utilities and computation. Alarm is
+not a separate primitive: it is the felt cost of delay (stakes x threat x how fast a loss is believed to come), paid
+while waiting and while thinking.
 
 The seven slots (where people differ, and where treatments act):
   S1 priors about others      benev_prior (this partner); hyper_* (people in general)        -> TFP, GPM, SFT
   S2 why others say things    intent priors for communicators (treatments.py, MBT)            -> MBT
   S3 goals                    w_close, w_rej                                                   -> (SFT: needs)
   S4 own feelings as evidence not in v0 (see the note)                                         -> (ISTDP, SFT)
-  S5 thinking under pressure  alarm -> budget over explanations considered (graded truncation)-> DBT, MBT
+  S5 thinking under pressure  value of thinking (derived for the decision, + value of understanding) vs cost -> DBT, MBT
   S6 repertoire and access    r_ask (learned?), g_access (lost under alarm?)                   -> DBT
   S7 the environment          how the partner actually responds, incl. to one's own actions    -> DBT, GPM
 
@@ -21,7 +23,8 @@ would become a language-level guarantee only if therapist and patient were agent
 Episode (the paper's Box 2): the person messages a partner; the reply comes late. Across periods, the person learns about
 this partner from the reply timing and from how the partner responds to what the person then does.
 
-All parameter values are illustrative (hand-set), not fitted. Status: v0, 2026-12-21.
+All parameter values are illustrative (hand-set), not fitted. Status: v0.2, 2026-12-21 (v0.2: derived value of
+thinking; alarm as the cost of delay).
 """
 import jax
 import jax.numpy as np
@@ -57,8 +60,8 @@ class Irr(IntEnum):       # does my sending many messages make this partner cold
 class Action(IntEnum):
     WAIT = 0              # bear it until the reply comes
     ASK_ONCE = 1          # one clear, calm question (a skill: may be unlearned or lost under alarm)
-    SEND_MANY = 2         # many messages: relieves the alarm now
-    WITHDRAW = 3          # pull back: no rejection, no closeness, and no data for a while
+    SEND_MANY = 2         # many messages: believed to bring an answer soonest
+    WITHDRAW = 3          # pull back: no rejection, no closeness, no answer sooner, and no data for a while
 
 class Kind(IntEnum):      # S1, one level up: what people in general are like (an overhypothesis)
     HARSH = 0
@@ -120,12 +123,16 @@ def resp_model(resp, b, act, irritable, irr):
     return np.where(act == 3, 1.0 * (resp == 2), p)
 
 @jax.jit
-def payoff(act, resp, alarm, w_close, w_rej, ask_cost, wait_cost, relief, many_cost):
-    """S3: closeness if warm, the pain of rejection if cold; plus what each action costs or relieves now:
-    waiting means bearing the alarm; asking exposes; many messages relieve the alarm but cost effort and dignity."""
+def payoff(act, resp, alarm, w_close, w_rej, ask_cost, many_cost, t_wait, t_ask, t_many):
+    """S3: closeness if warm, the pain of rejection if cold; minus the cost of delay until the matter is resolved
+    (alarm, the felt cost of delay per unit of time, times how long each action is believed to take to bring an
+    answer: asking once is quicker than waiting, many messages quickest; withdrawing brings no answer sooner than
+    waiting, and still cares, so it bears the same delay: what it buys is no exposure to rejection), and minus the
+    effort of asking or of sending many messages."""
     out = np.array([w_close, -w_rej, 0.0])[resp]
-    now = np.array([-wait_cost * alarm, -ask_cost, relief * alarm - many_cost, 0.0])[act]
-    return out + now
+    delay = alarm * np.array([t_wait, t_ask, t_many, t_wait])[act]
+    effort = np.array([0.0, ask_cost, many_cost, 0.0])[act]
+    return out - delay - effort
 
 @jax.jit
 def avail(act, alarm, r_ask, g_access):
@@ -176,7 +183,7 @@ def belief[rep: Reply, b: Benev](k, pL, pM, pH, p_busy, p_unseen, beta_o, benefi
 
 @memo
 def policy[a: Action](k, pL, pM, pH, p_own, irr, p_busy, p_unseen, beta_o, benefit, cost_free, cost_busy,
-                                 alarm, w_close, w_rej, ask_cost, wait_cost, relief, many_cost, r_ask, g_access, beta):
+                                 alarm, w_close, w_rej, ask_cost, many_cost, t_wait, t_ask, t_many, r_ask, g_access, beta):
     """The reply is late. With explanations within k, which action do I choose? (expected utility, softmax)"""
     me: thinks[
         partner: given(benev in Benev, wpp=benev_prior(benev, pL, pM, pH)),
@@ -186,13 +193,31 @@ def policy[a: Action](k, pL, pM, pH, p_own, irr, p_busy, p_unseen, beta_o, benef
                          * exp(beta_o * reply_utility(reply, benev, reason, benefit, cost_free, cost_busy)))
     ]
     me: observes_that [partner.reply == {Reply.LATER}]
-    me: wants(u=payoff(act, partner.resp, alarm, w_close, w_rej, ask_cost, wait_cost, relief, many_cost))
+    me: wants(u=payoff(act, partner.resp, alarm, w_close, w_rej, ask_cost, many_cost, t_wait, t_ask, t_many))
     me: chooses(act in Action, wpp=avail(act, alarm, r_ask, g_access) * exp(beta * EU[u]))
     me: thinks[
         partner: knows(act),
         partner: chooses(resp in Resp, wpp=resp_model(resp, benev, act, irritable, irr))
     ]
     return Pr[me.act == a]
+
+
+@memo
+def action_value(k, a, pL, pM, pH, p_own, irr, p_busy, p_unseen, beta_o, benefit, cost_free, cost_busy,
+                 alarm, w_close, w_rej, ask_cost, many_cost, t_wait, t_ask, t_many):
+    """The expected value of action a after a late reply, with explanations within k, by the person's own beliefs.
+    With k = 2 (every explanation) this is what the person would conclude if they thought it through; it is used to
+    derive the value of thinking (budget_from_value)."""
+    me: thinks[
+        partner: given(benev in Benev, wpp=benev_prior(benev, pL, pM, pH)),
+        partner: given(reason in Reason, wpp=reason_prior(reason, k, p_busy, p_unseen)),
+        partner: given(irritable in Irr, wpp=own_prior(irritable, p_own)),
+        partner: chooses(reply in Reply, wpp=can_do(reply, reason)
+                         * exp(beta_o * reply_utility(reply, benev, reason, benefit, cost_free, cost_busy))),
+        partner: chooses(resp in Resp, wpp=resp_model(resp, benev, a, irritable, irr))
+    ]
+    me: observes_that [partner.reply == {Reply.LATER}]
+    return me[E[payoff(a, partner.resp, alarm, w_close, w_rej, ask_cost, many_cost, t_wait, t_ask, t_many)]]
 
 
 @memo
@@ -231,19 +256,33 @@ def learn_own[r: Resp](k, a, pL, pM, pH, p_own, irr, p_busy, p_unseen, beta_o, b
 
 
 # ============================================================================ thinking under pressure (S5)
-def softplus_k(x, k=20.0):
-    return (np.maximum(k * x, 0.0) + np.log1p(np.exp(-np.abs(k * x)))) / k
+def alarm_level(p_low_fast, w_close, hazard, regulate):
+    """Alarm = the felt cost of delay per unit of time: what is at stake (w_close), times how likely the quick reading
+    says it is being lost (p_low_fast: the default explanation only), times how fast the person believes such a loss
+    happens if nothing is done (hazard, a belief). `regulate` is the share of it the person can bear with their own
+    skills (DBT distress tolerance); 0 if they have none."""
+    return (1.0 - regulate) * hazard * w_close * p_low_fast
 
-def alarm_level(p_low_fast, w_close, kappa, tau, regulate):
-    """Alarm from the fast appraisal (default explanation only), above threshold tau. `regulate` is the share of
-    the alarm the person brings down with their own skills (DBT distress tolerance); 0 if they have none."""
-    return (1.0 - regulate) * kappa * softplus_k(w_close * p_low_fast - tau)
+def budget_from_value(pa_k, eu_full, alarm, v_learn, c0, t_think, beta_meta):
+    """Resource-rational budget (rational metareasoning; Russell & Wefald 1991; Griffiths, Chater & Tenenbaum 2024,
+    ch. 13). The value of considering k explanations has two parts.
 
-def budget_dist(alarm, v_comp, c0, eta, beta_meta):
-    """Resource-rational budget: each further explanation is worth v_comp and costs c0 * (1 + eta * alarm)."""
-    k = np.arange(3.0)
-    score = beta_meta * k * (v_comp - c0 * (1.0 + eta * alarm))
-    return jax.nn.softmax(score)
+    1. What it changes in the present decision (DERIVED): the value, by the person's own full beliefs, of the action
+       they would then choose (the mode of P(a | k)): V(k) = EU_full(a*_k). The gain V(k) - V(0) is zero when further
+       thought would not change the action, and positive when it would change it for the better.
+    2. What a fuller reading is worth for later episodes (a SETTING, v_learn per explanation): the stored reading
+       shapes later decisions, but deriving that value exactly is intractable, so it is approximated by a constant.
+       With v_learn = 0 the person values thinking only for the present decision (a myopic metareasoner).
+
+    Each further explanation costs c0 + t_think * alarm: effort, plus the cost of delay over the time it takes (the
+    opportunity cost of thinking).
+        pa_k:    [n, 3, 4] P(action | budget k)        eu_full: [n, 4] expected value of each action, all explanations
+    """
+    mode = np.argmax(pa_k, axis=2)                                         # [n, 3]
+    V = np.take_along_axis(eu_full, mode, axis=1)                          # [n, 3]
+    k = np.arange(3.0)[None, :]
+    score = beta_meta * ((V - V[:, :1]) + k * v_learn - k * (c0 + t_think * alarm[:, None]))
+    return jax.nn.softmax(score, axis=1)
 
 
 # ============================================================================ parameters
@@ -256,25 +295,26 @@ def make_prior(psi_split, psi_bad, hyper):
     split = np.array([psi_bad, 0.0, 1.0 - psi_bad])
     return psi_split * split + (1.0 - psi_split) * prior_from_hyper(hyper)
 
-BASE = dict(kappa=1.2, tau=0.2, v_comp=1.0, c0=0.4, eta=1.0, beta_meta=4.0,
-            ask_cost=0.05, wait_cost=0.6, relief=0.5, many_cost=0.4, beta=4.0, irr=0.6,
+BASE = dict(hazard=0.5, v_learn=1.0, c0=0.4, t_think=0.75, beta_meta=4.0,
+            ask_cost=0.05, many_cost=0.4, t_wait=1.0, t_ask=0.6, t_many=0.5, beta=4.0, irr=0.6,
             r_ask=1.0, g_access=0.0, regulate=0.0, withdraw_periods=3, bid_cost=0.05)
 
 # Fictional composites, as in the paper's Box 2. Same machinery; different settings. `trust` = prior on a helper's intent
 # (helpful, hostile), used by MBT.
 PERSONAS = {
-    # Alarm-driven: much at stake, a low threshold, a steep cost of thinking under alarm; asking clearly is in the
-    # repertoire but hard to reach when alarmed; she has rarely considered that her messages put him off; a split
-    # model of people; suspicious of helpers.
+    # Alarm-driven: much at stake; believes that a loss, once threatened, comes fast (hazard); has learned that many
+    # messages bring an answer soonest (t_many); asking clearly is in the repertoire but hard to reach when alarmed;
+    # she has rarely considered that her messages put him off; a split model of people; suspicious of helpers.
     "Elin": dict(psi_split=0.6, psi_bad=0.5, hyper=np.array([0.20, 0.50, 0.30]), p_own=0.05, trust=(0.4, 0.3),
-                 w_close=2.0, w_rej=1.0, kappa=1.0, tau=0.1, eta=2.0, relief=0.8, g_access=1.5),
-    # Calm withdrawal: rejection weighs heavily; little alarm; pulling back is the safe bet; a harsh belief about
-    # people in general, without splitting.
+                 w_close=2.0, w_rej=1.0, hazard=1.0, t_many=0.1, g_access=1.5),
+    # Calm withdrawal: rejection weighs heavily; believes losses come slowly, so little alarm; does not expect many
+    # messages to bring an answer sooner; pulling back is the safe bet; a harsh belief about people in general,
+    # without splitting.
     "Mikael": dict(psi_split=0.0, psi_bad=0.5, hyper=np.array([0.55, 0.35, 0.10]), p_own=0.2, trust=(0.5, 0.15),
-                   w_close=1.0, w_rej=1.5, kappa=1.0, tau=0.4, eta=0.5, relief=0.2, g_access=0.0),
+                   w_close=1.0, w_rej=1.5, hazard=0.4, t_many=0.6, g_access=0.0),
     # Reference: a mostly whole model of people, a benign belief about people in general, moderate stakes.
     "reference": dict(psi_split=0.1, psi_bad=0.3, hyper=np.array([0.0, 0.4, 0.6]), p_own=0.2, trust=(0.7, 0.05),
-                      w_close=1.0, w_rej=0.8, kappa=1.5, tau=0.3, eta=0.5, relief=0.3, g_access=0.0),
+                      w_close=1.0, w_rej=0.8, hazard=0.5, t_many=0.5, g_access=0.0),
 }
 
 def persona(name, **override):
@@ -291,7 +331,7 @@ TRUE_PARTNER = dict(benev=Benev.HIGH, irritable=1, p_busy=0.35, p_unseen=0.25)
 
 
 # ============================================================================ one late reply, all runs at once
-POLICY_KEYS = ("w_close", "w_rej", "ask_cost", "wait_cost", "relief", "many_cost", "r_ask", "g_access", "beta")
+POLICY_KEYS = ("w_close", "w_rej", "ask_cost", "many_cost", "t_wait", "t_ask", "t_many", "r_ask", "g_access", "beta")
 
 def make_step(p):
     """Vectorised (over runs) functions for persona settings p: fast appraisal, alarm, budget, action, learning."""
@@ -303,17 +343,21 @@ def make_step(p):
     own = jax.jit(jax.vmap(lambda k, a, pL, pM, pH, po: learn_own(k, a, pL, pM, pH, po, p["irr"], **WORLD)))
     ini = jax.jit(jax.vmap(lambda pL, pM, pH: initiate(pL, pM, pH, p["w_close"], p["w_rej"], p["bid_cost"],
                                                         p["beta"])[Bid.YES]))
+    vkw = {key: p[key] for key in ("w_close", "w_rej", "ask_cost", "many_cost", "t_wait", "t_ask", "t_many")}
+    val = jax.jit(jax.vmap(lambda a, pL, pM, pH, po, al: action_value(2, a, pL, pM, pH, po, p["irr"], **WORLD,
+                                                                       alarm=al, **vkw)))
 
     def late(pL, pM, pH, po):
         """The reply is late: alarm, P(budget) and P(action | budget), for every run."""
         n = pL.shape[0]
         fast = bel(np.zeros(n, int), pL, pM, pH)[:, Reply.LATER, Benev.LOW]
-        al = alarm_level(fast, p["w_close"], p["kappa"], p["tau"], p["regulate"])
-        pk = jax.vmap(lambda a: budget_dist(a, p["v_comp"], p["c0"], p["eta"], p["beta_meta"]))(al)
+        al = alarm_level(fast, p["w_close"], p["hazard"], p["regulate"])
         pa_k = np.stack([pol(np.full(n, k), pL, pM, pH, po, al) for k in range(3)], axis=1)   # [n, k, a]
+        eu = np.stack([val(np.full(n, a), pL, pM, pH, po, al) for a in range(4)], axis=1)       # [n, a]
+        pk = budget_from_value(pa_k, eu, al, p["v_learn"], p["c0"], p["t_think"], p["beta_meta"])
         return al, pk, pa_k
 
-    return dict(bel=bel, pol=pol, lrn=lrn, own=own, ini=ini, late=late)
+    return dict(bel=bel, pol=pol, lrn=lrn, own=own, ini=ini, val=val, late=late)
 
 
 def snapshot(p, prior=None, p_own=None):

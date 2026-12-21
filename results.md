@@ -6,17 +6,17 @@ Truth in every loop: the partner has HIGH goodwill, is often busy or hasn't seen
 
 | Persona | prior P(LOW) | P(LOW \| late): default only / +busy / +unseen | alarm | P(full budget) | WAIT | ASK_ONCE | SEND_MANY | WITHDRAW |
 |---|---|---|---|---|---|---|---|---|
-| Elin | 0.41 | 0.79 / 0.63 / 0.56 | 1.47 | 0.01 | 0.00 | 0.00 | 0.94 | 0.06 |
-| Mikael | 0.43 | 0.71 / 0.59 / 0.54 | 0.31 | 0.88 | 0.06 | 0.11 | 0.02 | 0.81 |
-| reference | 0.17 | 0.48 / 0.32 / 0.26 | 0.27 | 0.89 | 0.28 | 0.44 | 0.09 | 0.18 |
+| Elin | 0.41 | 0.79 / 0.63 / 0.56 | 1.57 | 0.01 | 0.02 | 0.02 | 0.94 | 0.02 |
+| Mikael | 0.43 | 0.71 / 0.59 / 0.54 | 0.29 | 0.79 | 0.11 | 0.15 | 0.02 | 0.72 |
+| reference | 0.17 | 0.48 / 0.32 / 0.26 | 0.24 | 0.82 | 0.36 | 0.44 | 0.07 | 0.13 |
 
 ## 2. Why it persists: 40 periods with the same partner (200 runs)
 
 | Persona | P(LOW) start → end | P(HIGH) end | P(reach out) start → end | periods in contact | responses observed | P(my part) end | SEND_MANY start → end | WITHDRAW start → end |
 |---|---|---|---|---|---|---|---|---|
-| Elin | 0.41 → 0.50 | 0.32 | 0.93 → 0.56 | 22.5 | 9.9 | 0.08 | 0.94 → 0.55 | 0.06 → 0.04 |
-| Mikael | 0.43 → 0.15 | 0.52 | 0.21 → 0.64 | 17.6 | 6.0 | 0.22 | 0.02 → 0.03 | 0.81 → 0.31 |
-| reference | 0.17 → 0.00 | 0.82 | 0.81 → 0.92 | 34.0 | 14.3 | 0.28 | 0.09 → 0.04 | 0.18 → 0.04 |
+| Elin | 0.41 → 0.47 | 0.34 | 0.93 → 0.59 | 23.8 | 10.6 | 0.09 | 0.94 → 0.53 | 0.02 → 0.01 |
+| Mikael | 0.43 → 0.15 | 0.52 | 0.21 → 0.63 | 17.9 | 6.2 | 0.22 | 0.02 → 0.03 | 0.72 → 0.30 |
+| reference | 0.17 → 0.00 | 0.82 | 0.81 → 0.92 | 34.0 | 14.3 | 0.28 | 0.07 → 0.04 | 0.13 → 0.04 |
 
 ## 3. The operations on their own
 
@@ -68,9 +68,9 @@ One chosen procedure per treatment, not the whole treatment; persona settings ha
 
 | Persona | none | DBT | MBT | TFP | GPM | SFT | DBT+MBT |
 |---|---|---|---|---|---|---|---|
-| Elin | 0.32 (0.94 → 0.55) | 0.68 (0.46 → 0.09) | 0.45 (0.88 → 0.41) | 0.43 (0.91 → 0.35) | 0.32 (0.94 → 0.53) | 0.33 (0.94 → 0.55) | 0.82 (0.25 → 0.02) |
-| Mikael | 0.52 (0.81 → 0.31) | 0.53 (0.78 → 0.30) | 0.55 (0.82 → 0.30) | 0.52 (0.81 → 0.31) | 0.66 (0.64 → 0.18) | 0.62 (0.72 → 0.22) | 0.56 (0.79 → 0.29) |
-| reference | 0.82 (0.18 → 0.04) | 0.83 (0.16 → 0.04) | 0.85 (0.20 → 0.04) | 0.81 (0.18 → 0.04) | 0.79 (0.25 → 0.04) | 0.84 (0.16 → 0.04) | 0.86 (0.17 → 0.04) |
+| Elin | 0.34 (0.94 → 0.53) | 0.74 (0.34 → 0.07) | 0.49 (0.89 → 0.37) | 0.45 (0.87 → 0.33) | 0.36 (0.94 → 0.49) | 0.37 (0.94 → 0.50) | 0.87 (0.16 → 0.02) |
+| Mikael | 0.52 (0.72 → 0.30) | 0.54 (0.74 → 0.29) | 0.55 (0.73 → 0.28) | 0.52 (0.72 → 0.30) | 0.65 (0.56 → 0.17) | 0.62 (0.62 → 0.21) | 0.56 (0.75 → 0.29) |
+| reference | 0.82 (0.13 → 0.04) | 0.83 (0.14 → 0.04) | 0.86 (0.14 → 0.04) | 0.81 (0.13 → 0.04) | 0.79 (0.17 → 0.05) | 0.83 (0.11 → 0.04) | 0.86 (0.15 → 0.04) |
 
 ## 5. Rival models (each removes one ingredient)
 
@@ -86,4 +86,33 @@ R1 deficit (proxy): the explanation that the partner has not seen the message, a
 | R3 no trust | Elin, trust first: P(my part) after the therapist raises it | 0.37 | 0.49 |
 | R3 no trust | Elin, trust first: P(therapist hostile) after | 0.27 | 0.00 |
 
-_Run time 13 s._
+## 6. The value of thinking, and alarm as the cost of delay
+
+Alarm = the felt cost of delay = (1 - regulate) x hazard x w_close x P(LOW | quick reading): what is at stake, times how likely the quick reading says it is being lost, times how fast the person believes such a loss comes. The value of considering more explanations = what it changes in the present decision (derived from the person's own beliefs) + the value of understanding for later (v_learn per explanation); each explanation costs c0 + t_think x alarm. Decision value: what the best fuller reading adds to the value of the action chosen (by the person's full beliefs; zero if it does not change the action). E[k]: expected number of further explanations considered (0-2).
+
+Elin: when calm, her quick reading says withdraw and her full reading says wait, so for her the reading matters. Stakes (w_close and w_rej together) against her belief about how fast a loss comes (hazard; hers is set to 1).
+
+| Hazard | Stakes | Alarm | Best action: quick / full reading | Decision value | E[k] | E[k], myopic (v_learn = 0) |
+|---|---|---|---|---|---|---|
+| 0.0 | x0.5 | 0.00 | WITHDRAW / WAIT | 0.20 | 1.91 | 0.41 |
+| 0.0 | x1 | 0.00 | WITHDRAW / WAIT | 0.39 | 1.91 | 0.63 |
+| 0.0 | x2 | 0.00 | WITHDRAW / WAIT | 0.78 | 1.92 | 0.99 |
+| 0.0 | x4 | 0.00 | WITHDRAW / WAIT | 1.57 | 1.92 | 1.16 |
+| 0.25 | x0.5 | 0.20 | WITHDRAW / WAIT | 0.20 | 1.84 | 0.24 |
+| 0.25 | x1 | 0.39 | WITHDRAW / WAIT | 0.39 | 1.75 | 0.25 |
+| 0.25 | x2 | 0.79 | SEND_MANY / SEND_MANY | 0.00 | 1.03 | 0.02 |
+| 0.25 | x4 | 1.57 | SEND_MANY / SEND_MANY | 0.00 | 0.11 | 0.00 |
+| 1.0 | x0.5 | 0.79 | SEND_MANY / SEND_MANY | 0.00 | 1.03 | 0.02 |
+| 1.0 | x1 | 1.57 | SEND_MANY / SEND_MANY | 0.00 | 0.11 | 0.00 |
+| 1.0 | x2 | 3.14 | SEND_MANY / SEND_MANY | 0.00 | 0.00 | 0.00 |
+| 1.0 | x4 | 6.29 | SEND_MANY / SEND_MANY | 0.00 | 0.00 | 0.00 |
+
+If thinking is valued only for the present decision (v_learn = 0, a myopic metareasoner), readings that would not change the current action are not revised, and the unrevised reading is stored:
+
+| Persona | P(HIGH) after 40 periods, value of understanding as set | with v_learn = 0 |
+|---|---|---|
+| Elin | 0.34 | 0.03 |
+| Mikael | 0.52 | 0.06 |
+| reference | 0.82 | 0.05 |
+
+_Run time 20 s._

@@ -176,6 +176,58 @@ def main():
         out(f"| R3 no trust | Elin, {label}: P(therapist hostile) after | {r2(mod['hostile_after'])} | "
             f"{r2(riv['hostile_after'])} |")
     out()
+
+    # ---------------------------------------------------------------- 6. the value of thinking
+    out("## 6. The value of thinking, and alarm as the cost of delay")
+    out()
+    out("Alarm = the felt cost of delay = (1 - regulate) x hazard x w_close x P(LOW | quick reading): what is at stake, "
+        "times how likely the quick reading says it is being lost, times how fast the person believes such a loss "
+        "comes. The value of considering more explanations = what it changes in the present decision (derived from "
+        "the person's own beliefs) + the value of understanding for later (v_learn per explanation); each explanation "
+        "costs c0 + t_think x alarm. Decision value: what the best fuller reading adds to the value of the action "
+        "chosen (by the person's full beliefs; zero if it does not change the action). E[k]: expected number of further "
+        "explanations considered (0-2).")
+    out()
+    import jax.numpy as jnp
+    from core import make_step
+
+    def think(p):
+        f = make_step(p)
+        pL, pM, pH = (jnp.array([float(x)]) for x in p["prior"])
+        po = jnp.array([p["p_own"]])
+        al, pk, pa_k = f["late"](pL, pM, pH, po)
+        eu = jnp.stack([f["val"](jnp.full(1, a), pL, pM, pH, po, al) for a in range(4)], axis=1)
+        mode = onp.argmax(onp.asarray(pa_k)[0], 1)
+        V = onp.asarray(eu)[0][mode]
+        acts = " / ".join(Action(int(x)).name for x in mode)
+        return float(al[0]), float(V.max() - V[0]), float(onp.asarray(pk)[0] @ onp.arange(3)), acts
+
+    out("Elin: when calm, her quick reading says withdraw and her full reading says wait, so for her the reading "
+        "matters. Stakes (w_close and w_rej together) against her belief about how fast a loss comes (hazard; hers "
+        "is set to 1).")
+    out()
+    out("| Hazard | Stakes | Alarm | Best action: quick / full reading | Decision value | E[k] | E[k], myopic "
+        "(v_learn = 0) |")
+    out("|---|---|---|---|---|---|---|")
+    pe = persona("Elin")
+    for h in (0.0, 0.25, 1.0):
+        for m in (0.5, 1, 2, 4):
+            ov = dict(hazard=h, w_close=pe["w_close"] * m, w_rej=pe["w_rej"] * m)
+            al, dv, ek, acts = think(persona("Elin", **ov))
+            _, _, ek0, _ = think(persona("Elin", v_learn=0.0, **ov))
+            q, _, f = acts.split(" / ")
+            out(f"| {h} | x{m} | {r2(al)} | {q} / {f} | {r2(dv)} | {r2(ek)} | {r2(ek0)} |")
+    out()
+    out("If thinking is valued only for the present decision (v_learn = 0, a myopic metareasoner), readings that "
+        "would not change the current action are not revised, and the unrevised reading is stored:")
+    out()
+    out("| Persona | P(HIGH) after 40 periods, value of understanding as set | with v_learn = 0 |")
+    out("|---|---|---|")
+    for name in NAMES:
+        _, e1 = run_loop(persona(name), T=T, N=N)
+        _, e0 = run_loop(persona(name, v_learn=0.0), T=T, N=N)
+        out(f"| {name} | {r2(e1['p_high'])} | {r2(e0['p_high'])} |")
+    out()
     out(f"_Run time {time.time() - t0:.0f} s._")
     Path(__file__).with_name("results.md").write_text("\n".join(OUT) + "\n")
 
