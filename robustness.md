@@ -14,15 +14,16 @@ Each result is re-tested in randomly drawn settings (200 draws x 40 runs for the
 | DBT and MBT together reduce Elin-like flooding more than either alone | §5.3 | 100% | — |
 | Her own part changes Elin-like flooding more once alarm is down | §5.3 | 55% | holds more often with higher hazard (r = 0.51); holds more often with higher w_close (r = 0.33) |
 | DBT leaves Mikael-like withdrawal nearly unchanged (< 0.05) | §5.2 | 84% | holds more often with lower t_wait (r = -0.46); holds more often with lower hazard (r = -0.23) |
-| MBT: raising her own part before trust makes the therapist look more hostile | §5.3, Fig. 3C | 98% | holds more often with higher sx (r = 0.20); holds more often with lower p_own (r = -0.15) |
-| MBT: after trust is built, her own part is taken up more | §5.3, Fig. 3C | 99% | holds more often with lower ax (r = -0.14); holds more often with higher ah (r = 0.12) |
-| MBT: after trust is built, the rupture is smaller | §5.3 | 83% | holds more often with lower ax (r = -0.57); holds more often with higher p_help (r = 0.17) |
-| TFP: a frame without confrontation strengthens the split | §5.4, Fig. 3C | 82% | holds more often with higher whole_both (r = 0.44); holds more often with lower see_no (r = -0.37) |
-| TFP: frame and confrontation reduce the split | §5.4, Fig. 3C | 96% | holds more often with higher see_yes (r = 0.27); holds more often with lower split_both (r = -0.22) |
+| GPM: with half as much riding on the partner, Elin-like flooding falls by at least a quarter | §5.5 | 75% | holds more often with lower hazard (r = -0.44); holds more often with lower t_wait (r = -0.35) |
+| MBT: raising her own part before trust makes the therapist look more hostile | §5.3, Fig. 3C | 98% | holds more often with higher P(a hostile therapist raises one's part) (r = 0.20); holds more often with lower p_own (r = -0.15) |
+| MBT: after trust is built, her own part is taken up more | §5.3, Fig. 3C | 99% | holds more often with lower accuracy of a hostile therapist (r = -0.14); holds more often with higher accuracy of a helpful therapist (r = 0.12) |
+| MBT: after trust is built, the rupture is smaller | §5.3 | 83% | holds more often with lower accuracy of a hostile therapist (r = -0.57); holds more often with higher P(the therapist is helpful) at the start (r = 0.17) |
+| TFP: a frame without confrontation strengthens the split | §5.4, Fig. 3C | 82% | holds more often with higher P(an act is both caring and limiting | whole model) (r = 0.44); holds more often with lower P(a contradiction is seen, without confrontation) (r = -0.37) |
+| TFP: frame and confrontation reduce the split | §5.4, Fig. 3C | 96% | holds more often with higher P(a contradiction is seen, with confrontation) (r = 0.27); holds more often with lower P(an act is both caring and limiting | split model) (r = -0.22) |
 | TFP: confrontation adds to the frame | §5.4 | 100% | — |
 | GPM: the same contacts are taken up more at low stakes | §5.5 | 68% | holds more often with higher w_rej (r = 0.64); holds more often with lower w_close (r = -0.45) |
 | GPM: low stakes move the belief about people more | §5.5, Fig. 3B | 74% | holds more often with higher w_rej (r = 0.41); holds more often with lower w_close (r = -0.33) |
-| ST: 200 sessions move the belief about people no more than 20 (within 0.02) | §5.6 | 45% | holds more often with lower hyper (r = -0.50); holds more often with lower prof_warm (r = -0.43) |
+| ST: 200 sessions move the belief about people no more than 20 (within 0.02) | §5.6 | 45% | holds more often with lower P(people are harsh) at the start (r = -0.50); holds more often with lower P(the therapist meets a need) (r = -0.43) |
 | ST: no number of sessions moves it past one person's worth | §5.6 | 100% | — |
 | ST: the move grows with how 'real' the therapist seems | §5.6 | 100% | — |
 

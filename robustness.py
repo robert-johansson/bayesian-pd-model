@@ -152,6 +152,25 @@ def loop(d, force_contact=False, seed=0):
 # ============================================================================ bookkeeping
 ROWS = []
 
+LABELS = {  # the sweep's own settings, in words (the persona settings keep their names from Table S2)
+    "ah": "accuracy of a helpful therapist", "ai": "accuracy of an indifferent therapist",
+    "ax": "accuracy of a hostile therapist",
+    "sht": "P(a helpful therapist raises one's part | it is there)",
+    "shf": "P(a helpful therapist raises one's part | it is not)",
+    "si": "P(an indifferent therapist raises one's part)", "sx": "P(a hostile therapist raises one's part)",
+    "split_both": "P(an act is both caring and limiting | split model)",
+    "whole_both": "P(an act is both caring and limiting | whole model)",
+    "whole_cold": "P(an act is limiting | whole model)",
+    "see_yes": "P(a contradiction is seen, with confrontation)",
+    "see_no": "P(a contradiction is seen, without confrontation)",
+    "p0": "P(split) at the start", "leave_frame": "P(leaving, with a frame)",
+    "leave_none": "P(leaving, without a frame)", "hyper": "P(people are harsh) at the start",
+    "m_real": "P(the therapist is real, not paid to be nice)", "prof_warm": "P(the therapist meets a need)",
+    "stakes": "stakes in GPM contacts", "warm": "share of warm people in GPM contacts",
+    "p_help": "P(the therapist is helpful) at the start", "p_host": "P(the therapist is hostile) at the start",
+}
+
+
 def explain(holds, d, keys):
     """Which drawn setting best separates success from failure (point-biserial correlation)."""
     if holds.all() or (~holds).all():
@@ -163,7 +182,7 @@ def explain(holds, d, keys):
         r = onp.corrcoef(x, holds.astype(float))[0, 1]
         best.append((abs(r), r, k))
     best.sort(reverse=True)
-    return "; ".join(f"holds more often with {'higher' if r > 0 else 'lower'} {k} (r = {r:.2f})"
+    return "; ".join(f"holds more often with {'higher' if r > 0 else 'lower'} {LABELS.get(k, k)} (r = {r:.2f})"
                      for _, r, k in best[:2])
 
 def record(claim, where, holds, note):
@@ -209,6 +228,10 @@ _, _, _, aM = late(dM)
 _, _, _, aM_dbt = late(dict(dM, regulate=onp.full(S, 0.6), g_access=onp.minimum(dM["g_access"], 0.3)))
 h = onp.abs(aM_dbt[:, Action.WITHDRAW] - aM[:, Action.WITHDRAW]) < 0.05
 record("DBT leaves Mikael-like withdrawal nearly unchanged (< 0.05)", "§5.2", h, explain(h, dM, KEYS))
+_, _, _, aE_gpm = late(dict(dE, w_close=0.5 * dE["w_close"], w_rej=0.5 * dE["w_rej"]))
+h = sm(aE_gpm) <= 0.75 * sm(aE)
+record("GPM: with half as much riding on the partner, Elin-like flooding falls by at least a quarter", "§5.5", h,
+       explain(h, dE, KEYS))
 
 # ============================================================================ 3. MBT order effect (§5.3)
 ACC_ = lambda i, ah, ai, ax: np.array([ah, ai, ax])[i]

@@ -17,6 +17,7 @@ Truth in every loop: the partner has HIGH goodwill, is often busy or hasn't seen
 | Elin | 0.41 → 0.47 | 0.34 | 0.93 → 0.59 | 23.8 | 10.6 | 0.09 | 0.94 → 0.53 | 0.02 → 0.01 |
 | Mikael | 0.43 → 0.15 | 0.52 | 0.21 → 0.63 | 17.9 | 6.2 | 0.22 | 0.02 → 0.03 | 0.72 → 0.30 |
 | reference | 0.17 → 0.00 | 0.82 | 0.81 → 0.92 | 34.0 | 14.3 | 0.28 | 0.07 → 0.04 | 0.13 → 0.04 |
+| Elin without alarm (counterfactual: regulate = 1) | 0.41 → 0.01 | 0.88 | 0.93 → 0.99 | 38.6 | 17.0 | 0.13 | 0.08 → 0.06 | 0.10 → 0.01 |
 
 ## 3. The operations on their own
 
@@ -64,13 +65,13 @@ Truth in every loop: the partner has HIGH goodwill, is often busy or hasn't seen
 
 ## 4. Procedure × persona (illustration): P(HIGH goodwill) after 40 periods (truth: HIGH)
 
-One chosen procedure per treatment, not the whole treatment; persona settings hand-set to illustrate. DBT enters as settings (regulate, g_access), not through evidence. In brackets: the persona's pattern action after a late reply, at the start → at the end (Elin: SEND_MANY; Mikael: WITHDRAW; reference: WITHDRAW).
+One chosen procedure per treatment, not the whole treatment; persona settings hand-set to illustrate. DBT enters as settings (regulate, g_access), not through evidence; so does GPM's second route, less riding on this partner (w_close and w_rej x 0.5), next to its contacts at low stakes. In brackets: the persona's pattern action after a late reply, at the start → at the end (Elin: SEND_MANY; Mikael: WITHDRAW; reference: WITHDRAW).
 
 | Persona | none | DBT | MBT | TFP | GPM | SFT | DBT+MBT |
 |---|---|---|---|---|---|---|---|
-| Elin | 0.34 (0.94 → 0.53) | 0.74 (0.34 → 0.07) | 0.49 (0.89 → 0.37) | 0.45 (0.87 → 0.33) | 0.36 (0.94 → 0.49) | 0.37 (0.94 → 0.50) | 0.87 (0.16 → 0.02) |
-| Mikael | 0.52 (0.72 → 0.30) | 0.54 (0.74 → 0.29) | 0.55 (0.73 → 0.28) | 0.52 (0.72 → 0.30) | 0.65 (0.56 → 0.17) | 0.62 (0.62 → 0.21) | 0.56 (0.75 → 0.29) |
-| reference | 0.82 (0.13 → 0.04) | 0.83 (0.14 → 0.04) | 0.86 (0.14 → 0.04) | 0.81 (0.13 → 0.04) | 0.79 (0.17 → 0.05) | 0.83 (0.11 → 0.04) | 0.86 (0.15 → 0.04) |
+| Elin | 0.34 (0.94 → 0.53) | 0.74 (0.34 → 0.07) | 0.49 (0.89 → 0.37) | 0.45 (0.87 → 0.33) | 0.59 (0.54 → 0.12) | 0.37 (0.94 → 0.50) | 0.87 (0.16 → 0.02) |
+| Mikael | 0.52 (0.72 → 0.30) | 0.54 (0.74 → 0.29) | 0.55 (0.73 → 0.28) | 0.52 (0.72 → 0.30) | 0.62 (0.44 → 0.21) | 0.62 (0.62 → 0.21) | 0.56 (0.75 → 0.29) |
+| reference | 0.82 (0.13 → 0.04) | 0.83 (0.14 → 0.04) | 0.86 (0.14 → 0.04) | 0.81 (0.13 → 0.04) | 0.75 (0.24 → 0.13) | 0.83 (0.11 → 0.04) | 0.86 (0.15 → 0.04) |
 
 ## 5. Rival models (each removes one ingredient)
 
@@ -115,4 +116,4 @@ If thinking is valued only for the present decision (v_learn = 0, a myopic metar
 | Mikael | 0.52 | 0.06 |
 | reference | 0.82 | 0.05 |
 
-_Run time 20 s._
+_Run time 21 s._

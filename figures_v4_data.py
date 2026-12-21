@@ -40,10 +40,15 @@ def main():
         tr, end = run_loop(persona(name), T=T, N=N)
         traces[name] = [t["p_high"] for t in tr] + [end["p_high"]]
         check(f"A end {name}", end["p_high"], rf"\| {name} \| [0-9.]+ → [0-9.]+ \| ([0-9.]+) \|")
+    tr, end = run_loop(persona("Elin", regulate=1.0), T=T, N=N)
+    traces["ElinCalm"] = [t["p_high"] for t in tr] + [end["p_high"]]
+    check("A end Elin without alarm", end["p_high"],
+          r"\| Elin without alarm .*? \| [0-9.]+ → [0-9.]+ \| ([0-9.]+) \|")
     for name, ys in traces.items():
         coords = " ".join(f"({t},{y:.3f})" for t, y in enumerate(ys))
-        lines.append(f"\\def\\traceA{name.capitalize()}{{{coords}}}")
-        lines.append(f"\\def\\endA{name.capitalize()}{{{ys[-1]:.2f}}}")
+        cname = name if name == "ElinCalm" else name.capitalize()
+        lines.append(f"\\def\\traceA{cname}{{{coords}}}")
+        lines.append(f"\\def\\endA{cname}{{{ys[-1]:.2f}}}")
 
     # ---------------- B: procedure x persona, P(HIGH) after T periods
     for name in NAMES:

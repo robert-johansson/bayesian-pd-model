@@ -20,11 +20,15 @@ def r2(x):
 T, N = 40, 200
 NAMES = ["Elin", "Mikael", "reference"]
 OPS = ["none", "DBT", "MBT", "TFP", "GPM", "SFT", "DBT+MBT"]
+GPM_STAKES = 0.5   # GPM, "work before love": the share of the stakes still riding on this partner
 
 
 def apply(name, op):
     """The person after one operation, as settings. Each operation changes only what its module derives from the
-    person's own updating (MBT, TFP, GPM, SFT) or the skills they now use (DBT)."""
+    person's own updating (MBT, TFP, GPM, SFT) or the skills they now use (DBT). GPM has two routes: contacts with
+    other people at low stakes (evidence about people in general), and "work before love": with work and other
+    relationships carrying some of what mattered, less rides on this partner. The second enters as a setting (the
+    stakes on the partner, w_close and w_rej, scaled by GPM_STAKES), as DBT's skills do."""
     p = persona(name)
     ov = {}
     if "DBT" in op:
@@ -35,6 +39,7 @@ def apply(name, op):
         ov["psi_split"] = float(tfp_course(p["psi_split"], confront=True, frame=True)["p_split"])
     if op == "GPM":
         ov["hyper"] = gpm_course(p, contacts=8, stakes=0.3)["hyper"]
+        ov.update(w_close=GPM_STAKES * p["w_close"], w_rej=GPM_STAKES * p["w_rej"])
     if op == "SFT":
         ov["hyper"] = onp.asarray(reparent(*p["hyper"], 0.9, 0.9, 20, 19))
     return persona(name, **ov), ov
@@ -77,6 +82,12 @@ def main():
         out(f"| {name} | {r2(s['p_low'])} → {r2(end['p_low'])} | {r2(end['p_high'])} | {r2(s['bid'])} → "
             f"{r2(end['bid'])} | {end['n_contact']:.1f} | {end['n_resp']:.1f} | {r2(end['p_own'])} | "
             f"{r2(s['send_many'])} → {r2(end['send_many'])} | {r2(s['withdraw'])} → {r2(end['withdraw'])} |")
+    tr, end = run_loop(persona("Elin", regulate=1.0), T=T, N=N)
+    s = tr[0]
+    out(f"| Elin without alarm (counterfactual: regulate = 1) | {r2(s['p_low'])} → {r2(end['p_low'])} | "
+        f"{r2(end['p_high'])} | {r2(s['bid'])} → {r2(end['bid'])} | {end['n_contact']:.1f} | {end['n_resp']:.1f} | "
+        f"{r2(end['p_own'])} | {r2(s['send_many'])} → {r2(end['send_many'])} | {r2(s['withdraw'])} → "
+        f"{r2(end['withdraw'])} |")
     out()
 
     # ---------------------------------------------------------------- 3. the operations on their own
@@ -132,7 +143,8 @@ def main():
     out(f"## 4. Procedure × persona (illustration): P(HIGH goodwill) after {T} periods (truth: HIGH)")
     out()
     out("One chosen procedure per treatment, not the whole treatment; persona settings hand-set to illustrate. "
-        "DBT enters as settings (regulate, g_access), not through evidence. In brackets: the persona's pattern action "
+        "DBT enters as settings (regulate, g_access), not through evidence; so does GPM's second route, less riding "
+        f"on this partner (w_close and w_rej x {GPM_STAKES}), next to its contacts at low stakes. In brackets: the persona's pattern action "
         "after a late reply, at the start → at the end (Elin: SEND_MANY; Mikael: WITHDRAW; reference: WITHDRAW).")
     out()
     out("| Persona | " + " | ".join(OPS) + " |")
