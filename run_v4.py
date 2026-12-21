@@ -127,7 +127,7 @@ def main():
         r = gpm_course(pm, m, st)
         out(f"| {label} | {r['engaged']:.1f} | {' / '.join(r2(x) for x in r['hyper'])} | {r2(r['prior'][0])} |")
     out()
-    out("### SFT: limited reparenting (Mikael; needs met in 19 of 20, or 190 of 200, sessions)")
+    out("### Schema therapy: limited reparenting (Mikael; needs met in 19 of 20, or 190 of 200, sessions)")
     out()
     out("| P(therapist is 'real', not 'paid to be nice') | sessions | P(people HARSH / MIXED / KIND) | "
         "new partner P(LOW) | this therapist P(HIGH) |")
@@ -147,7 +147,7 @@ def main():
         f"on this partner (w_close and w_rej x {GPM_STAKES}), next to its contacts at low stakes. In brackets: the persona's pattern action "
         "after a late reply, at the start → at the end (Elin: SEND_MANY; Mikael: WITHDRAW; reference: WITHDRAW).")
     out()
-    out("| Persona | " + " | ".join(OPS) + " |")
+    out("| Persona | " + " | ".join("schema therapy" if o == "SFT" else o for o in OPS) + " |")
     out("|---|" + "---|" * len(OPS))
     for name in NAMES:
         cells = []

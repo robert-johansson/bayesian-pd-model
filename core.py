@@ -1,4 +1,4 @@
-"""The person: one Bayesian decision-theory model (the paper's Section 3; Supplementary Material S3).
+"""The person: one Bayesian decision-theory model (the paper's Section 3; Supplementary Material, the episode model).
 
 The person ("me") has an intact, adult theory of mind. They infer a partner's goodwill from behaviour (inverse
 planning), choose actions by expected utility (softmax), and decide how much to think under time pressure
@@ -20,7 +20,7 @@ the STATE they think in; never by setting beliefs or parameters directly. This i
 applied between runs, in Python. memo checks the corresponding rule ("no mind control") only within one program, so it
 would become a language-level guarantee only if therapist and patient were agents in one memo program.
 
-Episode (the paper's Box 2): the person messages a partner; the reply comes late. Across periods, the person learns about
+Episode (the paper's Section 3.3): the person messages a partner; the reply comes late. Across periods, the person learns about
 this partner from the reply timing and from how the partner responds to what the person then does.
 
 All parameter values are illustrative (hand-set), not fitted. Status: v0.3, 2026-12-21 (v0.2: derived value of

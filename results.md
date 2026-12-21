@@ -50,7 +50,7 @@ Truth in every loop: the partner has HIGH goodwill, is often busy or hasn't seen
 | 8 contacts a week, full stakes | 27.4 | 0.29 / 0.57 / 0.14 | 0.33 |
 | GPM: 8 contacts a week, low stakes (0.3) | 39.1 | 0.17 / 0.68 / 0.14 | 0.29 |
 
-### SFT: limited reparenting (Mikael; needs met in 19 of 20, or 190 of 200, sessions)
+### Schema therapy: limited reparenting (Mikael; needs met in 19 of 20, or 190 of 200, sessions)
 
 | P(therapist is 'real', not 'paid to be nice') | sessions | P(people HARSH / MIXED / KIND) | new partner P(LOW) | this therapist P(HIGH) |
 |---|---|---|---|---|
@@ -67,7 +67,7 @@ Truth in every loop: the partner has HIGH goodwill, is often busy or hasn't seen
 
 One chosen procedure per treatment, not the whole treatment; persona settings hand-set to illustrate. DBT enters as settings (regulate, g_access), not through evidence; so does GPM's second route, less riding on this partner (w_close and w_rej x 0.5), next to its contacts at low stakes. In brackets: the persona's pattern action after a late reply, at the start → at the end (Elin: SEND_MANY; Mikael: WITHDRAW; reference: WITHDRAW).
 
-| Persona | none | DBT | MBT | TFP | GPM | SFT | DBT+MBT |
+| Persona | none | DBT | MBT | TFP | GPM | schema therapy | DBT+MBT |
 |---|---|---|---|---|---|---|---|
 | Elin | 0.35 (0.94 → 0.52) | 0.76 (0.34 → 0.07) | 0.50 (0.89 → 0.36) | 0.47 (0.87 → 0.31) | 0.62 (0.54 → 0.12) | 0.38 (0.94 → 0.50) | 0.87 (0.16 → 0.02) |
 | Mikael | 0.52 (0.72 → 0.30) | 0.54 (0.74 → 0.29) | 0.55 (0.73 → 0.28) | 0.52 (0.72 → 0.30) | 0.63 (0.44 → 0.21) | 0.62 (0.62 → 0.21) | 0.56 (0.75 → 0.29) |

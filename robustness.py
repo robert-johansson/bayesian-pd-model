@@ -204,17 +204,17 @@ E, M, Rf = loop(dE), loop(dM), loop(dR)
 E0 = loop(dict(dE, regulate=onp.ones(S)))                # the same Elins without alarm
 Mf = loop(dM, force_contact=True)                         # the same Mikaels made to keep contact
 h = E["end_low"] > E["start_low"]
-record("Elin-like: belief in low goodwill grows over 40 periods", "§3.3, Fig. 3A", h, explain(h, dE, KEYS))
+record("Elin-like: belief in low goodwill grows over 40 periods", "§3.4, Fig. 3A", h, explain(h, dE, KEYS))
 h = E0["end_high"] > E["end_high"]
-record("Elin-like: without alarm, the same person ends closer to the truth", "§3.3 (mechanism)", h, explain(h, dE, KEYS))
+record("Elin-like: without alarm, the same person ends closer to the truth", "§3.4 (gate 3)", h, explain(h, dE, KEYS))
 h = M["end_low"] < M["start_low"]
-record("Mikael-like: belief in low goodwill falls", "§3.3, Fig. 3A", h, explain(h, dM, KEYS))
+record("Mikael-like: belief in low goodwill falls", "§3.4, Fig. 3A", h, explain(h, dM, KEYS))
 h = Mf["end_high"] > M["end_high"]
-record("Mikael-like: kept in contact, the same person learns faster", "§3.3 (avoidance)", h, explain(h, dM, KEYS))
+record("Mikael-like: kept in contact, the same person learns faster", "§3.4 (gate 1)", h, explain(h, dM, KEYS))
 h = Rf["end_high"] > Rf["start_high"]
-record("Reference-like: moves toward the truth", "§3.3, Fig. 3A", h, explain(h, dR, KEYS))
+record("Reference-like: moves toward the truth", "§3.4, Fig. 3A", h, explain(h, dR, KEYS))
 h = Rf["end_high"] > 0.7
-record("Reference-like: ends close to the truth (P(high) > 0.7)", "§3.3, Fig. 3A", h, explain(h, dR, KEYS))
+record("Reference-like: ends close to the truth (P(high) > 0.7)", "§3.4, Fig. 3A", h, explain(h, dR, KEYS))
 print(f"   persistence sweep: {time.time() - t0:.0f} s")
 
 # ============================================================================ 2. DBT, and DBT with MBT (§5.2, §5.3)
@@ -227,9 +227,9 @@ sm = lambda x: x[:, Action.SEND_MANY]
 h = sm(aE_dbt) <= 0.75 * sm(aE)
 record("DBT reduces Elin-like flooding by at least a quarter", "§5.2", h, explain(h, dE, KEYS))
 h = sm(aE_both) < onp.minimum(sm(aE_dbt), sm(aE_mbt))
-record("DBT and MBT together reduce Elin-like flooding more than either alone", "§5.3", h, explain(h, dE, KEYS))
+record("DBT and MBT together reduce Elin-like flooding more than either alone (first late reply; uptake of her own part fixed at 0.37)", "§5.3", h, explain(h, dE, KEYS))
 h = (sm(aE) - sm(aE_mbt)) < (sm(aE_dbt) - sm(aE_both))
-record("Her own part changes Elin-like flooding more once alarm is down", "§5.3", h, explain(h, dE, KEYS))
+record("Her own part changes Elin-like flooding more once alarm is down", "not used in the main text", h, explain(h, dE, KEYS))
 _, _, _, aM = late(dM)
 _, _, _, aM_dbt = late(dict(dM, regulate=onp.full(S, 0.6), g_access=onp.minimum(dM["g_access"], 0.3)))
 h = onp.abs(aM_dbt[:, Action.WITHDRAW] - aM[:, Action.WITHDRAW]) < 0.05
@@ -280,12 +280,12 @@ own_f, own_t = first[:, Irr.YES].sum(1), trust[:, Irr.YES].sum(1)
 host_f, host_t = first[:, :, Intent.HOSTILE].sum(1), trust[:, :, Intent.HOSTILE].sum(1)
 MK = list(md)
 h = host_f > md["p_host"]
-record("MBT: raising her own part before trust makes the therapist look more hostile", "§5.3, Fig. 3B", h,
+record("MBT: raising her own part before trust makes the therapist look more hostile", "§3.4 (gate 4), Fig. 4A", h,
        explain(h, md, MK))
 h = own_t > own_f
-record("MBT: after trust is built, her own part is taken up more", "§5.3, Fig. 3B", h, explain(h, md, MK))
+record("MBT: after trust is built, her own part is taken up more", "§3.4 (gate 4), Fig. 4A", h, explain(h, md, MK))
 h = host_t < host_f
-record("MBT: after trust is built, the rupture is smaller", "§5.3", h, explain(h, md, MK))
+record("MBT: after trust is built, the rupture is smaller", "§3.4 (gate 4)", h, explain(h, md, MK))
 
 # ============================================================================ 4. TFP frame x confrontation (§5.4)
 def post_split(p0, th_s, th_w, n):
@@ -320,9 +320,9 @@ def tfp_course_vec(confront, frame, seed):
 frame_only, both = tfp_course_vec(False, True, 1), tfp_course_vec(True, True, 1)
 TK = list(td)
 h = frame_only > td["p0"]
-record("TFP: a frame without confrontation strengthens the split", "§5.4, Fig. 3C", h, explain(h, td, TK))
+record("TFP: a frame without confrontation strengthens the split", "§5.4, Fig. 4C", h, explain(h, td, TK))
 h = both < td["p0"]
-record("TFP: frame and confrontation reduce the split", "§5.4, Fig. 3C", h, explain(h, td, TK))
+record("TFP: frame and confrontation reduce the split", "§5.4, Fig. 4C", h, explain(h, td, TK))
 h = both < frame_only
 record("TFP: confrontation adds to the frame", "§5.4", h, explain(h, td, TK))
 
@@ -379,12 +379,12 @@ bound = sd["hyper"][:, 0] - sd["hyper"][:, 0] * onp.asarray(BENEV_GIVEN_KIND)[0,
         (sd["hyper"] @ onp.asarray(BENEV_GIVEN_KIND)[:, 2])
 SK = list(sd)
 h = onp.abs(s200 - s20) < 0.02
-record("ST: 200 sessions move the belief about people no more than 20 (within 0.02)", "§5.6", h, explain(h, sd, SK))
+record("Schema therapy: 200 sessions move the belief about people no more than 20 (within 0.02)", "§3.4 (gate 5)", h, explain(h, sd, SK))
 h = s2000 <= bound + 1e-6
-record("ST: no number of sessions moves it past one person's worth", "§5.6", h, explain(h, sd, SK))
+record("Schema therapy: no number of sessions moves it past one person's worth", "§3.4 (gate 5), Fig. 4B", h, explain(h, sd, SK))
 h = (shift(f(20, m=onp.full(SS, 0.9))) > shift(f(20, m=onp.full(SS, 0.5)))) & \
     (shift(f(20, m=onp.full(SS, 0.5))) > shift(f(20, m=onp.full(SS, 0.1))))
-record("ST: the move grows with how 'real' the therapist seems", "§5.6", h, explain(h, sd, SK))
+record("Schema therapy: the move grows with how 'real' the therapist seems", "§3.4 (gate 4)", h, explain(h, sd, SK))
 
 # ============================================================================ write
 lines = ["# Robustness sweep (generated by robustness.py)", "",

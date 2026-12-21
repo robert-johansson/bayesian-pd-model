@@ -35,8 +35,10 @@ def own_given_benev(J):
     return onp.where(B > 0, J[:, :, 1] / onp.where(B > 0, B, 1.0), 0.5)
 
 
-def run_loop(p, T=40, N=200, seed=0, truth=TRUE_PARTNER):
-    """Simulate N runs of T periods for persona settings p. Returns per-period means and end-of-run summaries."""
+def run_loop(p, T=40, N=200, seed=0, truth=TRUE_PARTNER, force_contact=False):
+    """Simulate N runs of T periods for persona settings p. Returns per-period means and end-of-run summaries.
+    `force_contact` (a counterfactual, used by gates.py): the person is in contact every period, whatever they would
+    have chosen, and withdrawing does not interrupt contact. The random stream is the same either way."""
     f = make_step(p)
     rng = onp.random.default_rng(seed)
     p_reason, p_now = true_reply_probs(truth)
@@ -65,7 +67,7 @@ def run_loop(p, T=40, N=200, seed=0, truth=TRUE_PARTNER):
 
         p_bid = onp.asarray(f["ini"](pL, pM, pH))
         trace[-1]["bid"] = p_bid.mean()
-        active = (skip == 0) & (rng.random(N) < p_bid)
+        active = (skip == 0) & (rng.random(N) < (1.0 if force_contact else p_bid))
         reason = onp.array([rng.choice(3, p=p_reason) for _ in range(N)])
         now = rng.random(N) < p_now[reason]
 
@@ -87,7 +89,8 @@ def run_loop(p, T=40, N=200, seed=0, truth=TRUE_PARTNER):
         J = onp.where((active & now)[:, None, None], j_now, onp.where(late[:, None, None], j_late, J))
         n_resp += late & (resp != Resp.NONE)
         n_contact += active
-        skip = onp.where(late & (a == Action.WITHDRAW), p["withdraw_periods"], onp.maximum(skip - 1, 0))
+        skip = onp.where(late & (a == Action.WITHDRAW), 0 if force_contact else p["withdraw_periods"],
+                         onp.maximum(skip - 1, 0))
 
     B = J.sum(2)
     end = dict(p_low=B[:, 0].mean(), p_high=B[:, 2].mean(), p_own=J[:, :, 1].sum(1).mean(), n_resp=n_resp.mean(),
