@@ -27,7 +27,7 @@ procedure that changes what the person observes, can do, or the state in which t
 remove one ingredient (a deficit proxy, an "affect storm" model, and a model without trust).
 
 **All settings are set by hand.** The results illustrate what the model can produce; they are not estimates from
-patients.
+patients. `robustness.py` shows which results hold across wide ranges of the settings and which depend on them.
 
 ## Files
 
@@ -40,6 +40,8 @@ patients.
 | `results.md` | All results (generated) |
 | `figures_v4_data.py` | Re-runs the simulations, checks every plotted number against `results.md`, writes the data for Figures 3 and 4 |
 | `export_supplement.py` | Writes the parameter tables, results tables and code listings used in the Supplementary Material |
+| `robustness.py` | Re-tests each result across randomly drawn settings and reports how often it holds (`robustness.md`) |
+| `robustness.md` | The robustness results (generated) |
 
 ## Reproducing the results
 
@@ -49,6 +51,7 @@ pip install -r requirements.txt
 python run_v4.py                         # all results -> results.md (under a minute on a laptop)
 python figures_v4_data.py --paper out    # data for Figures 3 and 4, checked against results.md
 python export_supplement.py --paper out  # tables and listings for the Supplementary Material
+python robustness.py --paper out         # robustness sweep -> robustness.md (seconds on a laptop)
 ```
 
 Tested with Python 3.14, memo-lang 1.3.3 and JAX 0.12.1 on CPU. memo computes every within-episode quantity by exact
